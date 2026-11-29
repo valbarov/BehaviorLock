@@ -26,9 +26,12 @@ Back to the [overview](../README.md#documentation).
 - **The approved file and the mode of an endpoint weaken the guard when they are used without care.**
   An approved attack is legal from then on, and an endpoint with the mode `Off` or `Audit` is not protected.
   Review both in the pull request.
-- **The pending file is local to one instance.** The placeholders in `PendingPath` keep the files of many
-  instances apart, but there is no tool yet that puts them together or copies entries to the approved file.
-  Both steps are done by hand.
+- **One pending file for all instances needs a volume with file locks.** The instances of an app can share
+  one pending file; see [Several instances of the app](profile.md#several-instances-of-the-app). Instances
+  without such a volume need one file each, or an `IPendingStore` of your own: the package has no store for
+  a database or a cache. The shared file was tested with several processes on one machine, not on a
+  network share.
+- **No tool copies entries from the pending file to the approved file.** This step is done by hand.
 - **The guard runs inside the app process.** An attacker with full code execution can turn it off.
 - **The SQL normalizer is a small scanner, not a parser.** It has rules for SQLite, SQL Server, PostgreSQL and
   MySQL; see [SQL dialects](checks.md#sql-dialects). The rules for MySQL 8.4 and PostgreSQL 17 were compared with real

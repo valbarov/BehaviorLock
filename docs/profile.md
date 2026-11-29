@@ -164,16 +164,66 @@ Things to know:
   See [Limits](checks.md#limits).
 - `Enforce` mode stops a request at its first unknown access, so the pending file gets one entry per
   request. `Audit` mode lets the request finish and writes all its unknown accesses.
-- Each instance of the app writes its own pending file. Give each instance its own path. When the instances
-  share one directory, use a placeholder in `PendingPath`, for example
-  `/var/lib/shop/behavior.lock.pending.{machine}.json`:
-
-  | Placeholder | Value | Use it for |
-  |---|---|---|
-  | `{machine}` | The name of the machine. In a container this is the name of the container or pod | Containers that write to one shared volume |
-  | `{pid}` | The id of the process. In a container it is often `1` for every instance | Several processes on one machine |
-
-  A new container or a new process then starts a new file, and the old files stay. Review them and delete
-  them, so that the directory does not grow without end.
+- An entry that you take out of the pending file stays out, also while the app runs. The guard adds only its
+  new accesses to the file. It writes the entry again when the access comes again.
+- A pending file with a JSON error is never overwritten. The guard logs an error, keeps its accesses and
+  writes them when the file is correct again.
+- An app with more than one instance needs a choice; see [Several instances of the app](#several-instances-of-the-app).
 - `Learn` mode ignores the approved file, so the recording never copies approved accesses into the profile.
 - A missing approved file gives a warning at startup. The app starts, and only the profile is used.
+
+### Several instances of the app
+
+There are three ways. Use the first one that fits.
+
+**1. One file for all instances.** Put the pending file on a volume that every instance reaches, and give
+all instances the same `PendingPath`. You then review one file.
+
+```json
+"BehaviorLock": {
+  "PendingPath": "/mnt/shared/shop/behavior.lock.pending.json"
+}
+```
+
+- Each instance adds its new accesses to what the file has in that moment. So no instance overwrites the
+  accesses of another one.
+- `PendingLimit` counts the accesses of all instances together.
+- An instance that starts takes out the entries that its own profile allows. The other entries stay.
+- Next to the pending file there is an empty file with `.lock` at the end of its name. An instance holds it
+  while it reads and writes the pending file. Leave it there.
+- The pending file is replaced in one step. A person or a tool that reads it never gets a half-written file.
+- When an instance does not get the lock file within 5 seconds, it logs an error, keeps its accesses and
+  tries again after 10 seconds.
+- **The file system must support file locks between the instances.** A local disk does. A network share
+  does in most setups, but this depends on its protocol and on how it is mounted. Without locks, two
+  instances that write in the same moment can lose the accesses of one of them.
+
+**2. One file per instance.** When the volume has no file locks, use a placeholder in `PendingPath`, for
+example `/var/lib/shop/behavior.lock.pending.{machine}.json`:
+
+| Placeholder | Value | Use it for |
+|---|---|---|
+| `{machine}` | The name of the machine. In a container this is the name of the container or pod | Containers that write to one shared volume |
+| `{pid}` | The id of the process. In a container it is often `1` for every instance | Several processes on one machine |
+
+A new container or a new process then starts a new file, and the old files stay. Review them and delete
+them, so that the directory does not grow without end.
+
+**3. A store of your own.** When the instances share no volume at all, keep the pending accesses in a place
+that all of them reach, for example a table of the database. Write a class with the interface
+`IPendingStore` and register it before the guard. `PendingPath` is then not used.
+
+```csharp
+builder.Services.AddSingleton<IPendingStore, ShopPendingStore>();
+builder.Services.AddBehaviorLock(builder.Configuration.GetSection("BehaviorLock"));
+```
+
+| Member | What it must do |
+|---|---|
+| `Location` | Names the place, for the log |
+| `Load` | Returns the stored accesses. The guard calls it once, at the start |
+| `Update` | Reads the stored accesses, gives them to a function of the guard, and stores the profile that the function returns. No other instance may store anything between the read and the write. Use a transaction or a lock of the store for this |
+
+The guard calls `Update` on a background thread, at most every 10 seconds and when the host stops. When it
+throws, the guard logs an error, keeps its accesses and tries again. The package has no such store for a
+database or a cache; see [Known limits](known-limits.md).

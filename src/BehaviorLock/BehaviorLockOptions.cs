@@ -41,16 +41,24 @@ public sealed class BehaviorLockOptions
     /// profile to this file, in the format of the profile. A person reviews the file and moves the legal
     /// accesses to the approved file. A relative path is resolved like <see cref="ProfilePath"/>.
     /// <para>
+    /// Several instances of the app can write the same file, for example on a shared volume. Each instance
+    /// adds its accesses to the accesses of the others. The file system must support file locks for this.
+    /// </para>
+    /// <para>
     /// The path can have the placeholders <c>{machine}</c>, for the name of the machine, and <c>{pid}</c>,
-    /// for the id of the process. Use them when several instances of the app write to one directory:
-    /// each instance needs its own file. In a container the name of the machine is the name of the container.
+    /// for the id of the process. With them each instance writes its own file in one directory. In a container
+    /// the name of the machine is the name of the container.
+    /// </para>
+    /// <para>
+    /// The path is for the store of the package. An <see cref="IPendingStore"/> of your own does not use it.
     /// </para>
     /// </summary>
     public string? PendingPath { get; set; }
 
     /// <summary>
-    /// The largest number of accesses in the pending file. Each attack attempt can give a new access,
-    /// so the file must not grow without end. Further accesses are still reported, but not written.
+    /// The largest number of accesses in the pending file, of all instances together. Each attack attempt
+    /// can give a new access, so the file must not grow without end. Further accesses are still reported,
+    /// but not written.
     /// </summary>
     public int PendingLimit { get; set; } = 1000;
 

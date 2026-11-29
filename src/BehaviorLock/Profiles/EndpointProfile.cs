@@ -166,7 +166,7 @@ public sealed partial class EndpointProfile
         {
             lock (_lock)
             {
-                return _endpoints.Values.Sum(entries => entries.Accesses.Count + entries.Limits.Count);
+                return _endpoints.Values.Sum(entries => entries.Count);
             }
         }
     }
@@ -174,23 +174,51 @@ public sealed partial class EndpointProfile
     /// <summary>
     /// Adds all endpoints and accesses of the other profile. Of two limits for the same thing, the higher one stays.
     /// Returns the number of accesses that are new or higher.
+    /// <para>
+    /// With <paramref name="atMost"/>, it stops when this profile has that many accesses. The rest is left out,
+    /// also a higher number for a limit that is already here.
+    /// </para>
     /// </summary>
-    internal int Merge(EndpointProfile other)
+    internal int Merge(EndpointProfile other, int atMost = int.MaxValue)
     {
         var source = other.ToDictionary();
 
         lock (_lock)
         {
+            var count = _endpoints.Values.Sum(entries => entries.Count);
             var added = 0;
+
             foreach (var (endpoint, accesses) in source)
             {
+                if (count >= atMost)
+                {
+                    break;
+                }
+
                 var target = GetOrAdd(endpoint);
-                added += accesses.Count(target.Add);
+                foreach (var access in accesses)
+                {
+                    if (count >= atMost)
+                    {
+                        break;
+                    }
+
+                    // A higher limit takes the place of the lower one, so it changes the profile but not the count.
+                    var before = target.Count;
+                    if (target.Add(access))
+                    {
+                        added++;
+                        count += target.Count - before;
+                    }
+                }
             }
 
             return added;
         }
     }
+
+    /// <summary>Returns a new profile with the endpoints and accesses of this one, without <see cref="Databases"/>.</summary>
+    internal EndpointProfile Copy() => new(ToDictionary());
 
     /// <summary>Returns a new profile with the accesses of this profile that the other profile does not allow.</summary>
     internal EndpointProfile Except(EndpointProfile other)
@@ -268,6 +296,9 @@ public sealed partial class EndpointProfile
 
         /// <summary>The highest number of each limit.</summary>
         public Dictionary<(string Kind, string Key), long> Limits { get; } = [];
+
+        /// <summary>The number of accesses. A limit counts as one access.</summary>
+        public int Count => Accesses.Count + Limits.Count;
 
         /// <summary>Adds an entry of a profile file. Returns true when it is new, or a higher limit.</summary>
         public bool Add(string entry) =>
