@@ -206,6 +206,7 @@ review what the tests missed.
 | [What the guard checks](docs/checks.md) | Dapper and ADO.NET, outbound calls, callers, limits, SQL dialects and background jobs |
 | [The profile](docs/profile.md) | How to record it from tests, check it in CI, deploy it, and find the gaps in production with the pending file and the approved file |
 | [Alerts and metrics](docs/monitoring.md) | The log line of a violation, a sink of your own, and the counter for a dashboard |
+| [An egress allowlist for the network](docs/egress.md) | The tool `behaviorlock egress`: a list of the outbound hosts of the profile, for a firewall or a Cilium policy. It blocks what the guard cannot see, for example a raw socket |
 | [Known limits](docs/known-limits.md) | What the guard does not cover. Read it before you use the package |
 | [Extension points](docs/extension-points.md) | The interfaces that you can replace |
 | [Performance](docs/performance.md) | The cost per request, and how it was measured |

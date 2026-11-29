@@ -6,8 +6,10 @@ Back to the [overview](../README.md#documentation).
 
 ```
 src/BehaviorLock            The library
+src/BehaviorLock.Tool       The command line tool `behaviorlock`, a .NET tool with its own package
 samples/SampleApi            Shop API with deliberate weaknesses, plus its recorded profile
 tests/BehaviorLock.Tests    Unit tests, legal requests, attacks, pending and approved files, mode per endpoint, callers, limits, scopes, outbound calls, Dapper and ADO.NET
+tests/BehaviorLock.Tool.Tests  Tests of the command line tool. They need no ASP.NET Core runtime
 perf/BehaviorLock.LoadTest   Load test that compares the API with and without the guard
 ```
 
@@ -58,7 +60,8 @@ So use them only with a test database.
 Before a release, move the entries under "Unreleased" in [CHANGELOG.md](../CHANGELOG.md) to a section for the
 new version.
 
-A version tag publishes the package to nuget.org and creates a GitHub release. The tag gives the version.
+A version tag publishes the packages `BehaviorLock` and `BehaviorLock.Tool` to nuget.org and creates a GitHub
+release. The tag gives the version of both.
 A version with a suffix, for example `v1.2.3-preview.1`, becomes a prerelease:
 
 ```
@@ -73,4 +76,4 @@ API key. It needs two things, set up once:
 - On nuget.org, a trusted publishing policy for this repository with the workflow file `release.yml`.
 - In the repository, the secret `NUGET_USER` with the nuget.org user name of the package owner.
 
-Each pull request also packs the library. The package is an artifact of the CI run.
+Each pull request also packs the library and the tool. The packages are an artifact of the CI run.

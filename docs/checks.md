@@ -82,7 +82,8 @@ Things to know:
 
 - **Not covered:** a client that `IHttpClientFactory` did not create and that has a primary handler which
   is not from .NET, for example `WinHttpHandler` or a handler of your own. Raw sockets and other protocols
-  are not covered either. See [Known limits](known-limits.md).
+  are not covered either. See [Known limits](known-limits.md). The network can block them: see
+  [An egress allowlist for the network](egress.md).
 - **A `traceparent` header can appear.** The event needs an activity for each request. A call inside an
   ASP.NET Core request with logging on has one already. A call without an activity around it, for example in
   a [background job](#background-jobs), now carries a `traceparent` header.
