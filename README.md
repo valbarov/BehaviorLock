@@ -9,7 +9,7 @@ It does not look for known attack patterns. It only knows the legal behavior, so
 bugs that nobody has seen before, as long as they change what the endpoint touches, who calls it, or how
 much it returns.
 
-> Status: MVP. It targets .NET 10 and .NET 11, and it covers EF Core and `HttpClient`. Read [Known limits](docs/known-limits.md) before you use it.
+> Status: MVP. It targets .NET 10 and .NET 11, and it covers EF Core, Dapper, plain ADO.NET and `HttpClient`. Read [Known limits](docs/known-limits.md) before you use it.
 
 ## How it works
 
@@ -134,6 +134,14 @@ app.UseBehaviorLock();
 
 `Audit` is also the mode when the configuration has none.
 
+An app with Dapper or plain ADO.NET uses a guarded connection in the place of the connection of its driver.
+It needs no EF Core for that. See [Dapper and ADO.NET](docs/checks.md#dapper-and-adonet).
+
+```csharp
+builder.Services.AddScoped<DbConnection>(services =>
+    new NpgsqlConnection(connectionString).WithBehaviorLock(services));
+```
+
 ### 2. Record the profile in a test
 
 Add a test that starts the app in `Learn` mode and sends the legal requests. It needs the package
@@ -195,7 +203,7 @@ review what the tests missed.
 |---|---|
 | [Options](docs/options.md) | Every option with its default |
 | [Modes](docs/modes.md) | `Off`, `Learn`, `Audit` and `Enforce`, a change of the mode while the app runs, and a mode per endpoint |
-| [What the guard checks](docs/checks.md) | Outbound calls, callers, limits, SQL dialects and background jobs |
+| [What the guard checks](docs/checks.md) | Dapper and ADO.NET, outbound calls, callers, limits, SQL dialects and background jobs |
 | [The profile](docs/profile.md) | How to record it from tests, check it in CI, deploy it, and find the gaps in production with the pending file and the approved file |
 | [Alerts and metrics](docs/monitoring.md) | The log line of a violation, a sink of your own, and the counter for a dashboard |
 | [Known limits](docs/known-limits.md) | What the guard does not cover. Read it before you use the package |

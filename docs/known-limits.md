@@ -7,9 +7,14 @@ Back to the [overview](../README.md#documentation).
   one user who reads the data of another user.
 - **Callers and limits are only as good as the recording.** They come from the users and the data of your
   tests. See [Callers](checks.md#callers) and [Limits](checks.md#limits).
-- **A row limit works after the command has run.** See [Limits](checks.md#limits).
-- **Only EF Core and `HttpClient` are covered.** Dapper, raw ADO.NET, raw sockets, file access and process
-  start are not checked. A few HTTP clients are not covered either; see [Outbound calls](checks.md#outbound-calls).
+- **A row limit works after the command has run.** With EF Core it also works only after the app has read
+  all the rows. See [Limits](checks.md#limits).
+- **Only EF Core, guarded ADO.NET connections and `HttpClient` are covered.** Raw sockets, file access and
+  process start are not checked. A few HTTP clients are not covered either; see [Outbound calls](checks.md#outbound-calls).
+- **Dapper and plain ADO.NET are checked only on a guarded connection.** A connection that the app creates
+  from the driver by itself is not seen. A bulk copy, a `DbBatch` and every other feature that needs the
+  connection type of the driver are not checked. See [Dapper and ADO.NET](checks.md#dapper-and-adonet).
+- **A stored procedure is one name for the guard.** What it does inside the database is not seen.
 - **Code outside a request is checked only inside a scope.** Startup code and a background job without a
   scope are not checked. See [Background jobs](checks.md#background-jobs).
 - **No request-wide rollback.** A blocked access never runs, but earlier writes of the same request stay,
@@ -34,4 +39,5 @@ Back to the [overview](../README.md#documentation).
 - **A command that is not normalized contains its values.** They can appear in the log and in the pending file.
 - **Each length of a list with literals is its own shape.** Use parameters for lists.
 - **The database check compares the provider and its version only.** It does not see the version of the
-  database server or its settings, and both can change the SQL too.
+  database server or its settings, and both can change the SQL too. For a guarded ADO.NET connection it
+  compares only the name of the driver, and only when the first command runs.

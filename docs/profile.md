@@ -119,6 +119,10 @@ A test database of another kind gives a profile that production cannot use.
   provider is another one.
 - A profile without a `$database` entry is not checked. This is the case for a profile from an older
   version, and for a recording that made no SQL access.
+- A [guarded ADO.NET connection](checks.md#dapper-and-adonet) is recorded with the name of its driver and
+  without a version, for example `Npgsql`. The app writes that SQL itself, so a new version of the driver
+  does not change it. The driver is compared when its first command runs. So a wrong driver gives an error
+  in the log, and it does not stop the start of the app.
 
 ## Find the gaps in production
 

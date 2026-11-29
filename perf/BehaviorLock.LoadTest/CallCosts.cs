@@ -34,7 +34,7 @@ public static class CallCosts
 
         // The whole work for one command before it runs: the shape of the text, then the check.
         using var command = new SqliteCommand(EfQuery);
-        var interceptor = new GuardDbCommandInterceptor(guard, normalizer);
+        var interceptor = new GuardDbCommandInterceptor(new SqlCommandGuard(guard, normalizer));
         Row("Check one EF Core command before it runs", () => interceptor.ReaderExecuting(command, null!, default));
         Console.WriteLine();
     }

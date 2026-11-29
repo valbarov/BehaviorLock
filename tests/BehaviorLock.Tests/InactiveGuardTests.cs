@@ -47,7 +47,7 @@ public sealed class InactiveGuardTests
     private void Execute(GuardMode mode)
     {
         using var command = new SqliteCommand("SELECT * FROM Users");
-        new GuardDbCommandInterceptor(Guard(mode), _normalizer).ReaderExecuting(command, null!, default);
+        new GuardDbCommandInterceptor(new SqlCommandGuard(Guard(mode), _normalizer)).ReaderExecuting(command, null!, default);
     }
 
     private AccessGuard Guard(GuardMode mode) =>
