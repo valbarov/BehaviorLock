@@ -30,6 +30,11 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   as a list, as JSON, or as a `CiliumNetworkPolicy` for Kubernetes. The network then blocks a connection that
   the guard cannot see: a raw socket, native code, or code of an attacker. See
   [An egress allowlist for the network](docs/egress.md).
+- **Redis.** The new package `BehaviorLock.StackExchangeRedis` checks the Redis commands of each endpoint.
+  `WithBehaviorLock` gives a guarded `IConnectionMultiplexer`. An entry of the profile has the method of the
+  client and the shape of each key, for example `redis: StringGet user:?:cart`. A script has a part of its
+  hash, and a raw command its name. `RedisGuardOptions.KeyShape` sets the key rule of the app.
+  See [Redis](docs/redis.md).
 
 ### Changed
 

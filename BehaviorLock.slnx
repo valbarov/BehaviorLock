@@ -7,9 +7,11 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/BehaviorLock/BehaviorLock.csproj" />
+    <Project Path="src/BehaviorLock.StackExchangeRedis/BehaviorLock.StackExchangeRedis.csproj" />
     <Project Path="src/BehaviorLock.Tool/BehaviorLock.Tool.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/BehaviorLock.StackExchangeRedis.Tests/BehaviorLock.StackExchangeRedis.Tests.csproj" />
     <Project Path="tests/BehaviorLock.Tests/BehaviorLock.Tests.csproj" />
     <Project Path="tests/BehaviorLock.Tool.Tests/BehaviorLock.Tool.Tests.csproj" />
   </Folder>

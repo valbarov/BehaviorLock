@@ -35,6 +35,7 @@ An access is one of:
 | `sql` | The statement shape: the SQL text with all literals and parameters replaced by `?` | `SELECT * FROM Products WHERE Name LIKE ?` |
 | `http` | Method, scheme, host and port of an outbound call, also of each redirect hop. See [Outbound calls](docs/checks.md#outbound-calls) | `GET https://hooks.example.com` |
 | `caller` | The kind of caller: anonymous, or signed in with a list of roles and of chosen claims. See [Callers](docs/checks.md#callers) | `signed in, role admin` |
+| `redis` | The method of the Redis client and the shape of each key. It needs the package `BehaviorLock.StackExchangeRedis`. See [Redis](docs/redis.md) | `StringGet user:?:cart` |
 | `rows` | The largest number of rows that one command returns. See [Limits](docs/checks.md#limits) | `up to 10 from SELECT * FROM Products WHERE Name LIKE ?` |
 | `response` | The largest size of the response body. See [Limits](docs/checks.md#limits) | `up to 1000 bytes` |
 
@@ -204,6 +205,7 @@ review what the tests missed.
 | [Options](docs/options.md) | Every option with its default |
 | [Modes](docs/modes.md) | `Off`, `Learn`, `Audit` and `Enforce`, a change of the mode while the app runs, and a mode per endpoint |
 | [What the guard checks](docs/checks.md) | Dapper and ADO.NET, outbound calls, callers, limits, SQL dialects and background jobs |
+| [Redis](docs/redis.md) | The package `BehaviorLock.StackExchangeRedis`: the Redis commands and key shapes of each endpoint |
 | [The profile](docs/profile.md) | How to record it from tests, check it in CI, deploy it, and find the gaps in production with the pending file and the approved file |
 | [Alerts and metrics](docs/monitoring.md) | The log line of a violation, a sink of your own, and the counter for a dashboard |
 | [An egress allowlist for the network](docs/egress.md) | The tool `behaviorlock egress`: a list of the outbound hosts of the profile, for a firewall or a Cilium policy. It blocks what the guard cannot see, for example a raw socket |

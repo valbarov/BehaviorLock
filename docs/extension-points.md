@@ -14,5 +14,8 @@ Back to the [overview](../README.md#documentation).
 A sink of your own is added to the other sinks. Register your own `IProfileStore`, `IPendingStore`,
 `ISqlNormalizer` or `IAccessGuard` to replace the default. The classes behind the defaults are internal.
 
+The package `BehaviorLock.StackExchangeRedis` is built on `IAccessGuard` alone. Use it as the pattern for a
+client of another kind; see [Redis](redis.md).
+
 `GuardHttpHandler` is a public `DelegatingHandler` that checks each call. Put it in front of the primary handler
 of a client that the guard does not cover by itself; see [Outbound calls](checks.md#outbound-calls).

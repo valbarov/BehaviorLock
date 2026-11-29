@@ -18,7 +18,8 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  # All tests, also the ones that compare the SQL normalizer with real MySQL and PostgreSQL servers.
+  # All tests, also the ones that compare the SQL normalizer with real MySQL and PostgreSQL servers,
+  # and the ones that run the Redis guard in front of a real Redis server.
   # Service containers need a Linux runner.
   linux:
     name: Test on Linux, with real databases
@@ -50,10 +51,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 30
+      redis:
+        image: redis:8
+        ports:
+          - 36379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
 
     env:
       BEHAVIORLOCK_TEST_MYSQL: Server=127.0.0.1;Port=33306;User ID=root;Password=test;Database=guard;AllowUserVariables=true
       BEHAVIORLOCK_TEST_POSTGRES: Host=127.0.0.1;Port=35432;Username=postgres;Password=test;Database=guard
+      BEHAVIORLOCK_TEST_REDIS: 127.0.0.1:36379
 
     steps:
       - uses: actions/checkout@v7
@@ -93,6 +104,12 @@ jobs:
         run: |
           dotnet pack src/BehaviorLock -c Release --no-build -o artifacts
           dotnet pack src/BehaviorLock.Tool -c Release --no-build -o artifacts
+          dotnet pack src/BehaviorLock.StackExchangeRedis -c Release --no-build -o artifacts
+
+      # The Redis package is built with the lowest version of the client that it allows. This run shows that
+      # it also works with that version. The run above used the latest one.
+      - name: Test the Redis guard with the lowest version of the client
+        run: dotnet test tests/BehaviorLock.StackExchangeRedis.Tests -c Release -f net11.0 -p:RedisVersion=2.8.0
 
       - uses: actions/upload-artifact@v7
         with:
