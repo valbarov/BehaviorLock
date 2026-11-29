@@ -6,9 +6,11 @@ Back to the [overview](../README.md#documentation).
 
 ```
 src/BehaviorLock            The library
+src/BehaviorLock.StackExchangeRedis  The guard for StackExchange.Redis, a package of its own
 src/BehaviorLock.Tool       The command line tool `behaviorlock`, a .NET tool with its own package
 samples/SampleApi            Shop API with deliberate weaknesses, plus its recorded profile
 tests/BehaviorLock.Tests    Unit tests, legal requests, attacks, pending and approved files, mode per endpoint, callers, limits, scopes, outbound calls, Dapper and ADO.NET
+tests/BehaviorLock.StackExchangeRedis.Tests  Tests of the Redis guard, with a fake client and with a real server
 tests/BehaviorLock.Tool.Tests  Tests of the command line tool. They need no ASP.NET Core runtime
 perf/BehaviorLock.LoadTest   Load test that compares the API with and without the guard
 ```
@@ -55,13 +57,38 @@ dotnet test --filter "FullyQualifiedName~RealDatabase"
 The tests drop and create a table with the name `Users`, and tables whose name starts with `guarded_`.
 So use them only with a test database.
 
+### Tests against a real Redis server
+
+[`RealRedisTests`](../tests/BehaviorLock.StackExchangeRedis.Tests/RealRedisTests.cs) runs the guard in front of
+the real client and a real server. The other Redis tests use a fake client and need no server.
+
+These tests are skipped unless the address of a server is set:
+
+```
+docker run -d --rm --name behaviorlock-redis -p 36379:6379 redis:8
+```
+
+```
+BEHAVIORLOCK_TEST_REDIS="127.0.0.1:36379"
+dotnet test --filter "FullyQualifiedName~RealRedisTests"
+```
+
+The tests write and delete only keys that start with `behaviorlock-test:`.
+
+The package is built with the lowest version of StackExchange.Redis that it allows, and the tests run with
+the latest one. To run them with another version of the client:
+
+```
+dotnet test tests/BehaviorLock.StackExchangeRedis.Tests -p:RedisVersion=2.8.0
+```
+
 ### Release
 
 Before a release, move the entries under "Unreleased" in [CHANGELOG.md](../CHANGELOG.md) to a section for the
 new version.
 
-A version tag publishes the packages `BehaviorLock` and `BehaviorLock.Tool` to nuget.org and creates a GitHub
-release. The tag gives the version of both.
+A version tag publishes the packages `BehaviorLock`, `BehaviorLock.StackExchangeRedis` and `BehaviorLock.Tool`
+to nuget.org and creates a GitHub release. The tag gives the version of all three.
 A version with a suffix, for example `v1.2.3-preview.1`, becomes a prerelease:
 
 ```
@@ -76,4 +103,4 @@ API key. It needs two things, set up once:
 - On nuget.org, a trusted publishing policy for this repository with the workflow file `release.yml`.
 - In the repository, the secret `NUGET_USER` with the nuget.org user name of the package owner.
 
-Each pull request also packs the library and the tool. The packages are an artifact of the CI run.
+Each pull request also packs the two libraries and the tool. The packages are an artifact of the CI run.

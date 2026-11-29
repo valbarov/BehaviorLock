@@ -15,6 +15,9 @@ Back to the [overview](../README.md#documentation).
   from the driver by itself is not seen. A bulk copy, a `DbBatch` and every other feature that needs the
   connection type of the driver are not checked. See [Dapper and ADO.NET](checks.md#dapper-and-adonet).
 - **A stored procedure is one name for the guard.** What it does inside the database is not seen.
+- **Redis is covered only with an extra package, and only for StackExchange.Redis.** The guard then checks
+  the command and the shape of each key, but not the values. A key part without a digit looks like a name,
+  so some apps need their own key rule. See [Redis](redis.md).
 - **Code outside a request is checked only inside a scope.** Startup code and a background job without a
   scope are not checked. See [Background jobs](checks.md#background-jobs).
 - **No request-wide rollback.** A blocked access never runs, but earlier writes of the same request stay,
