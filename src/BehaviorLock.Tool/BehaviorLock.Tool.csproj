@@ -14,7 +14,7 @@
     <ToolCommandName>behaviorlock</ToolCommandName>
     <PackageId>BehaviorLock.Tool</PackageId>
     <!-- The release workflow takes the version from the git tag. This one is for a local pack. -->
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Authors>Vadim Albarov</Authors>
     <Copyright>Copyright 2026 Vadim Albarov</Copyright>
     <Description>Command line tool for BehaviorLock profiles. Turns the outbound calls of a profile into an egress allowlist for the network.</Description>

@@ -63,8 +63,10 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
 
       # The symbol package next to the package is pushed with it.
+      # --skip-duplicate: when the push of one package fails, the run can start again. A package that
+      # nuget.org already has is then left out, and the run does not stop at it.
       - name: Push to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Create the GitHub release
         env:

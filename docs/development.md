@@ -92,8 +92,8 @@ to nuget.org and creates a GitHub release. The tag gives the version of all thre
 A version with a suffix, for example `v1.2.3-preview.1`, becomes a prerelease:
 
 ```
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 The [release workflow](../.github/workflows/release.yml) uses
