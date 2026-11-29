@@ -136,8 +136,7 @@ public sealed class PendingAccessTests(ProfileFixture fixture) : IDisposable
     [Fact]
     public void The_pending_file_stops_growing_at_the_limit()
     {
-        var options = Options.Create(new BehaviorLockOptions { PendingPath = PendingPath, PendingLimit = 2 });
-        var pending = new PendingAccesses(options, new ContentRoot(_directory), new EndpointProfile(), NullLogger<PendingAccesses>.Instance);
+        var pending = Pending(new BehaviorLockOptions { PendingPath = PendingPath, PendingLimit = 2 });
 
         // Each attack attempt can have a new shape.
         for (var i = 0; i < 5; i++)
@@ -161,8 +160,7 @@ public sealed class PendingAccessTests(ProfileFixture fixture) : IDisposable
         expected = expected
             .Replace("<machine>", Environment.MachineName)
             .Replace("<pid>", Environment.ProcessId.ToString());
-        var options = Options.Create(new BehaviorLockOptions { PendingPath = path });
-        var pending = new PendingAccesses(options, new ContentRoot(_directory), new EndpointProfile(), NullLogger<PendingAccesses>.Instance);
+        var pending = Pending(new BehaviorLockOptions { PendingPath = path });
 
         pending.Report(new GuardViolation("GET /products", ResourceAccess.Sql("SELECT * FROM Users"), Blocked: false));
         pending.Write();
@@ -178,14 +176,13 @@ public sealed class PendingAccessTests(ProfileFixture fixture) : IDisposable
     [InlineData("pending.{machine.json")]
     public void Other_text_in_the_pending_path_stays_as_it_is(string path)
     {
-        Assert.Equal(path, PendingAccesses.Expand(path));
+        Assert.Equal(path, JsonFilePendingStore.Expand(path));
     }
 
     [Fact]
     public void No_pending_path_means_no_file()
     {
-        var options = Options.Create(new BehaviorLockOptions());
-        var pending = new PendingAccesses(options, new ContentRoot(_directory), new EndpointProfile(), NullLogger<PendingAccesses>.Instance);
+        var pending = Pending(new BehaviorLockOptions());
 
         pending.Report(new GuardViolation("GET /products", ResourceAccess.Sql("SELECT * FROM Users"), Blocked: false));
         pending.Write();
@@ -212,6 +209,14 @@ public sealed class PendingAccessTests(ProfileFixture fixture) : IDisposable
 
     private GuardedApi Create(GuardMode mode) =>
         new(mode, fixture.ProfilePath) { PendingPath = PendingPath, ApprovedPath = ApprovedPath };
+
+    /// <summary>The collector of one instance, with the file store of the package and an empty profile.</summary>
+    private PendingAccesses Pending(BehaviorLockOptions options)
+    {
+        var wrapped = Options.Create(options);
+        var store = new JsonFilePendingStore(wrapped, new ContentRoot(_directory));
+        return new PendingAccesses(wrapped, store, new EndpointProfile(), NullLogger<PendingAccesses>.Instance);
+    }
 
     private static Dictionary<string, string[]> ReadFile(string path) =>
         JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path))!;

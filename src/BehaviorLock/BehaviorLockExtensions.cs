@@ -88,6 +88,8 @@ public static class BehaviorLockExtensions
         services.AddHostedService<GuardHttpDiagnostics>();
 
         // One instance collects the pending accesses as a sink and writes them as a hosted service.
+        // The store can be one that all instances of the app share.
+        services.TryAddSingleton<IPendingStore, JsonFilePendingStore>();
         services.TryAddSingleton<PendingAccesses>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IViolationSink, PendingAccesses>(
             provider => provider.GetRequiredService<PendingAccesses>()));

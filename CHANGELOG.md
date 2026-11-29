@@ -19,6 +19,22 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   rest of the rows. With EF Core the limit is still checked when the reader closes.
 - The profile names the driver of a guarded connection in `$database`, without a version, for example `Npgsql`.
 - The drivers `Microsoft.Data.SqlClient` and `System.Data.SqlClient` give the dialect of SQL Server.
+- **One pending file for all instances.** Several instances of an app can have the same `PendingPath`, for
+  example on a shared volume. Each instance holds a lock file, reads the accesses of the other instances
+  and adds its own. Before, the last instance that wrote the file won, and the accesses of the others were
+  lost. The file system must support file locks.
+- **`IPendingStore`.** An app can keep the pending accesses in another place than a file, for example in a
+  database that all its instances reach. Register the store before `AddBehaviorLock`.
+
+### Changed
+
+- An entry that a person takes out of the pending file while the app runs is no longer written back. The
+  guard adds only its new accesses to the file. It writes the entry again when the access comes again.
+- `PendingLimit` counts the accesses of all instances that share the file.
+- The pending file is replaced in one step, so a reader never gets a half-written file. Next to it there is
+  now an empty file with `.lock` at the end of its name.
+- A pending file that cannot be read is no longer overwritten. The guard logs an error, keeps its accesses
+  and writes them when the file is correct again.
 
 ## [0.2.0] - 2026-11-22
 

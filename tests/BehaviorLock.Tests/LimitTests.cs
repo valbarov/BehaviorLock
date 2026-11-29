@@ -231,7 +231,10 @@ public sealed class LimitTests : IDisposable
         var path = Path.Combine(_directory, "behavior.lock.pending.json");
         var options = Options.Create(new BehaviorLockOptions { PendingPath = path });
         var pending = new PendingAccesses(
-            options, new ContentRoot(_directory), _profile, Microsoft.Extensions.Logging.Abstractions.NullLogger<PendingAccesses>.Instance);
+            options,
+            new JsonFilePendingStore(options, new ContentRoot(_directory)),
+            _profile,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<PendingAccesses>.Instance);
 
         // An attacker asks for more and more rows. The file must not get one entry per request.
         foreach (var rows in new[] { 100, 10_000, 1000 })
