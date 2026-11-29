@@ -10,7 +10,7 @@
   <PropertyGroup>
     <PackageId>BehaviorLock.StackExchangeRedis</PackageId>
     <!-- The release workflow takes the version from the git tag. This one is for a local pack. -->
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Authors>Vadim Albarov</Authors>
     <Copyright>Copyright 2026 Vadim Albarov</Copyright>
     <Description>BehaviorLock for StackExchange.Redis. Records the Redis commands and key shapes of each endpoint and blocks everything else.</Description>

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes of the package are listed here. The format follows
+All notable changes of the packages are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -8,6 +8,14 @@ While the version is below 1.0.0, a new minor version can break the public types
 of the profile file. Each such change is listed under **Changed** or **Removed**.
 
 ## [Unreleased]
+
+No changes yet.
+
+## [0.3.0] - 2026-11-29
+
+The guard now also checks the commands of Dapper, of plain ADO.NET and of Redis. All instances of an app can
+share one pending file. A new tool turns the profile into an egress allowlist for the network. There are two
+new packages, `BehaviorLock.StackExchangeRedis` and `BehaviorLock.Tool`, with the same version as `BehaviorLock`.
 
 ### Added
 
@@ -105,6 +113,7 @@ The first public preview, for .NET 10 with EF Core 10 and for .NET 11 with EF Co
   `IGuardModeMetadata`.
 - `EndpointCoverage.FindUnprofiled` finds the endpoints that have no profile, for a test that fails the build.
 
-[Unreleased]: https://github.com/valbarov/BehaviorLock/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/valbarov/BehaviorLock/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/valbarov/BehaviorLock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/valbarov/BehaviorLock/compare/v0.1.0-preview.1...v0.2.0
 [0.1.0-preview.1]: https://github.com/valbarov/BehaviorLock/releases/tag/v0.1.0-preview.1
