@@ -33,6 +33,9 @@ Back to the [overview](../README.md#documentation).
   network share.
 - **No tool copies entries from the pending file to the approved file.** This step is done by hand.
 - **The guard runs inside the app process.** An attacker with full code execution can turn it off.
+- **The network can block what the guard cannot see.** The tool `behaviorlock egress` turns the outbound hosts
+  of the profile into an allowlist for the network. It covers raw sockets, native code and code execution,
+  but only per app and not per endpoint. See [An egress allowlist for the network](egress.md).
 - **The SQL normalizer is a small scanner, not a parser.** It has rules for SQLite, SQL Server, PostgreSQL and
   MySQL; see [SQL dialects](checks.md#sql-dialects). The rules for MySQL 8.4 and PostgreSQL 17 were compared with real
   servers, with random commands. The rules for SQL Server come from its documentation and are tested with

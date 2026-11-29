@@ -48,7 +48,9 @@ jobs:
         run: dotnet test -c Release --no-build
 
       - name: Pack
-        run: dotnet pack src/BehaviorLock -c Release --no-build -p:Version=$VERSION -o artifacts
+        run: |
+          dotnet pack src/BehaviorLock -c Release --no-build -p:Version=$VERSION -o artifacts
+          dotnet pack src/BehaviorLock.Tool -c Release --no-build -p:Version=$VERSION -o artifacts
 
       # Trusted publishing: nuget.org gives a key that is valid for one hour to the workflow that its
       # policy names. No long-lived key is stored in this repository.

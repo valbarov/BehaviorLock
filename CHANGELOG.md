@@ -25,6 +25,11 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   lost. The file system must support file locks.
 - **`IPendingStore`.** An app can keep the pending accesses in another place than a file, for example in a
   database that all its instances reach. Register the store before `AddBehaviorLock`.
+- **An egress allowlist for the network.** The new .NET tool `BehaviorLock.Tool` has the command
+  `behaviorlock egress`. It reads the outbound hosts of the profile and of the approved file, and writes them
+  as a list, as JSON, or as a `CiliumNetworkPolicy` for Kubernetes. The network then blocks a connection that
+  the guard cannot see: a raw socket, native code, or code of an attacker. See
+  [An egress allowlist for the network](docs/egress.md).
 
 ### Changed
 
