@@ -2,6 +2,65 @@
 
 Back to the [overview](../README.md#documentation).
 
+## Dapper and ADO.NET
+
+EF Core tells the guard about each command, so `UseBehaviorLock` on the `DbContext` is all that it needs.
+ADO.NET has no such event. So Dapper and code with plain ADO.NET get a guarded connection. It is a
+`DbConnection` that holds the connection of the driver and gives every command to the guard before the
+command runs.
+
+```csharp
+// Register the guarded connection in the place of the connection of the driver.
+builder.Services.AddScoped<DbConnection>(services =>
+    new NpgsqlConnection(connectionString).WithBehaviorLock(services));
+
+// Or guard a data source. Each of its connections and commands is then guarded.
+builder.Services.AddSingleton<DbDataSource>(services =>
+    NpgsqlDataSource.Create(connectionString).WithBehaviorLock(services));
+```
+
+The code that uses the connection does not change:
+
+```csharp
+app.MapGet("/products/search", (string name, DbConnection db) =>
+    db.QueryAsync<Product>("SELECT * FROM Products WHERE Name LIKE @name", new { name }));
+```
+
+A command gives the same entries as a command of EF Core: one `sql:` entry per statement, and one `rows:`
+entry when the command has a reader. The modes, the pending file, the [scopes](#background-jobs) and the
+[SQL dialects](#sql-dialects) work in the same way. An app can use both ways together.
+
+- **A stored procedure is recorded by its name**, for example `sql: procedure dbo.GetOrders`. The guard does
+  not see what the procedure does inside the database.
+- **The reader stops at the first row over a limit.** The app reads the rows through a reader of the guard.
+  So a command that returns too many rows is stopped before the app has read the rest. With EF Core the
+  guard knows the number only at the end. See [Limits](#limits).
+- **The driver gives the dialect.** The profile names the driver in `$database`, for example `Npgsql`. For a
+  driver that the guard does not know, give the dialect yourself:
+  `connection.WithBehaviorLock(services, SqlDialect.PostgreSql)`.
+- **The guarded connection owns the connection of the driver.** Dispose the guarded one. This closes both.
+- **A transaction is guarded too.** A command on `transaction.Connection` is checked, like a command on the
+  connection itself.
+- **Dapper works as before.** With Npgsql it still sends a list as one array, for `= ANY(@ids)`. With an
+  Oracle driver it still binds the parameters by name.
+
+Things to know:
+
+- **Only the guarded connection is checked.** Code that creates a connection of the driver by itself is not
+  seen. Give every part of the app the guarded connection, for example through the services as above.
+- **To use Dapper on the connection of a `DbContext`, guard that connection**:
+  `db.Database.GetDbConnection().WithBehaviorLock(services)`. Do not dispose the result here, because EF Core
+  owns that connection. Without this, such a command is not checked: the interceptor sees only the commands
+  of EF Core itself.
+- **Code that needs the connection type of the driver cannot use the guarded connection.** Examples are
+  `SqlBulkCopy`, the binary import of Npgsql, and a cast such as `(SqlConnection)connection`. Such code needs
+  the connection of the driver, and what it does there is not checked.
+- **The reader is not the reader type of the driver** while the guard checks the rows. A cast such as
+  `(SqlDataReader)reader` then fails. With `CheckLimits` set to `false` the app gets the reader of the driver.
+- **There is no `DbBatch`.** `CanCreateBatch` is `false`. A batch of the driver would run without a check.
+- **The driver is compared with the profile at its first command**, not when the app starts. A driver that
+  the profile does not name gives an error in the log. It does not stop the start of the app.
+
 ## Outbound calls
 
 The guard checks each outbound HTTP call before it is sent. The entry has the method, the scheme, the host
@@ -81,7 +140,7 @@ table with the same statement. The guard records two numbers for this, and it st
 
 | Limit | Entry in the profile | When it is checked |
 |---|---|---|
-| The rows that one command returns | `rows: up to 10 from SELECT * FROM Products WHERE Name LIKE ?` | When the reader of the command closes |
+| The rows that one command returns | `rows: up to 10 from SELECT * FROM Products WHERE Name LIKE ?` | EF Core: when the reader of the command closes. A [guarded connection](#dapper-and-adonet): while the app reads |
 | The size of the response body | `response: up to 1000 bytes` | At each write to the body |
 
 `Learn` mode rounds each number up to 0, 1, 10, 100, 1000 and so on, and it keeps the highest step that it
@@ -116,8 +175,10 @@ See [Change the mode while the app runs](modes.md#change-the-mode-while-the-app-
 
 What a blocked request looks like:
 
-- **Rows.** The guard knows the number only when the app has read the rows, so the command has already run.
-  The guard then throws, and the endpoint cannot use or send the rows. The response is 403 with an empty body.
+- **Rows.** With EF Core the guard knows the number only when the app has read the rows, so the command has
+  already run. The guard then throws, and the endpoint cannot use or send the rows. The response is 403 with
+  an empty body. On a [guarded connection](#dapper-and-adonet) the guard throws at the first row over the
+  limit. The command has started, but the app never reads the rest of its rows.
 - **Response size.** The guard stops the first write that would pass the limit. When nothing was sent yet,
   the response is 403 with an empty body. When a part was sent, the guard closes the connection. The client
   never gets more bytes than the limit.
@@ -129,9 +190,13 @@ Things to know:
 - **The row count is the number of read calls.** It is one higher than the number of rows when the app reads
   to the end. So a query for one row gets the entry `up to 10`.
 - **A command with several statements has one count.** It belongs to all its statements together.
-- **A row limit does not protect the database or the memory of the app.** A blocked command has run, and
-  its rows were in memory. A blocked `INSERT`, `UPDATE` or `DELETE` with `RETURNING` has changed the data,
-  unless the app uses a transaction.
+- **A row limit does not protect the database.** A blocked command has run. A blocked `INSERT`, `UPDATE` or
+  `DELETE` with `RETURNING` has changed the data, unless the app uses a transaction. With EF Core it does not
+  protect the memory of the app either: the rows of a blocked command were in memory.
+- **On a guarded connection, a command far over its limit is reported once per step** when it is not blocked.
+  A command with the limit 10 that returns 5000 rows gives three reports in `Audit` mode: `up to 100`,
+  `up to 1000` and `up to 10000`. With EF Core it gives only the last one. The pending file keeps the highest
+  number in both cases.
 - **An error answer counts too.** A validation error can be larger than the legal answer of a small
   endpoint. Record that path with a test, or approve its size.
 - **A streaming endpoint has no natural size.** Give it a high limit in the approved file, or its own mode.
@@ -143,9 +208,10 @@ Things to know:
 
 The guard replaces each string in the SQL text by `?`. It must find the end of each string exactly where
 the database finds it. If it finds another end, it replaces code by `?`, and an injection keeps the legal shape.
-Databases read strings and comments in different ways, so the rules come from the provider of the `DbContext`:
+Databases read strings and comments in different ways, so the rules come from the provider of the `DbContext`,
+or from the driver of a [guarded connection](#dapper-and-adonet):
 
-| Provider | Rules |
+| Provider or driver | Rules |
 |---|---|
 | SQLite, Oracle | Standard strings and comments |
 | SQL Server | Standard strings. A comment can contain a comment |

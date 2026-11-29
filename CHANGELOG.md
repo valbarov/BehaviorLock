@@ -9,7 +9,16 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- **Dapper and plain ADO.NET.** `connection.WithBehaviorLock(services)` returns a guarded `DbConnection`, and
+  `dataSource.WithBehaviorLock(services)` a guarded `DbDataSource`. Every command of such a connection is
+  checked before it runs, like a command of EF Core, and it gives the same `sql:` and `rows:` entries.
+  An app needs no EF Core for it. A stored procedure is recorded by its name, as `sql: procedure name`.
+- **A guarded connection stops a command at the first row over its limit**, before the app has read the
+  rest of the rows. With EF Core the limit is still checked when the reader closes.
+- The profile names the driver of a guarded connection in `$database`, without a version, for example `Npgsql`.
+- The drivers `Microsoft.Data.SqlClient` and `System.Data.SqlClient` give the dialect of SQL Server.
 
 ## [0.2.0] - 2026-11-22
 

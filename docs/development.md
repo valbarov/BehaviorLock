@@ -7,7 +7,7 @@ Back to the [overview](../README.md#documentation).
 ```
 src/BehaviorLock            The library
 samples/SampleApi            Shop API with deliberate weaknesses, plus its recorded profile
-tests/BehaviorLock.Tests    Unit tests, legal requests, attacks, pending and approved files, mode per endpoint, callers, limits, scopes, outbound calls
+tests/BehaviorLock.Tests    Unit tests, legal requests, attacks, pending and approved files, mode per endpoint, callers, limits, scopes, outbound calls, Dapper and ADO.NET
 perf/BehaviorLock.LoadTest   Load test that compares the API with and without the guard
 ```
 
@@ -32,6 +32,9 @@ that returns every row ran injected code, so its shape must differ from the lega
 MySQL with and without `NO_BACKSLASH_ESCAPES` and `ANSI_QUOTES`, and PostgreSQL with
 `standard_conforming_strings` on and off.
 
+[`RealDatabaseAdoNetTests`](../tests/BehaviorLock.Tests/RealDatabaseAdoNetTests.cs) runs Dapper and plain
+ADO.NET on a guarded connection of the real drivers, Npgsql and MySqlConnector.
+
 These tests are skipped unless the connection strings are set. Start two test servers, with Docker or with `wslc`:
 
 ```
@@ -44,10 +47,11 @@ Then set the variables and run the tests:
 ```
 BEHAVIORLOCK_TEST_MYSQL="Server=127.0.0.1;Port=33306;User ID=root;Password=test;Database=guard;AllowUserVariables=true"
 BEHAVIORLOCK_TEST_POSTGRES="Host=127.0.0.1;Port=35432;Username=postgres;Password=test;Database=guard"
-dotnet test --filter "FullyQualifiedName~RealDatabaseTests"
+dotnet test --filter "FullyQualifiedName~RealDatabase"
 ```
 
-The tests drop and create a table with the name `Users`, so use them only with a test database.
+The tests drop and create a table with the name `Users`, and tables whose name starts with `guarded_`.
+So use them only with a test database.
 
 ### Release
 

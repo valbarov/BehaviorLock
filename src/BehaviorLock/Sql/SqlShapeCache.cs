@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data;
 
 namespace BehaviorLock;
 
@@ -17,6 +18,16 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
         var shapes = statements.Count == 1 ? statements[0] : string.Join("; ", statements.Distinct());
 
         return new CommandShapes([.. statements.Select(ResourceAccess.Sql)], ResourceAccess.Rows(shapes, 0));
+    }
+
+    /// <summary>
+    /// The accesses of a command that is a name and not SQL text, for example <c>procedure dbo.GetOrders</c>.
+    /// The database takes the name as it is, so nothing in it is replaced.
+    /// </summary>
+    public static CommandShapes ForName(CommandType type, string name)
+    {
+        var shape = $"{(type == CommandType.StoredProcedure ? "procedure" : "table")} {name.Trim()}";
+        return new CommandShapes([ResourceAccess.Sql(shape)], ResourceAccess.Rows(shape, 0));
     }
 }
 

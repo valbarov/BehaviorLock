@@ -28,7 +28,8 @@ public enum SqlDialect
 internal static class SqlDialects
 {
     /// <summary>
-    /// Returns the dialect of an EF Core provider, for example <c>Npgsql.EntityFrameworkCore.PostgreSQL</c>.
+    /// Returns the dialect of an EF Core provider, for example <c>Npgsql.EntityFrameworkCore.PostgreSQL</c>,
+    /// or of an ADO.NET driver, for example <c>Microsoft.Data.SqlClient</c>.
     /// A provider that is not known gives <see cref="SqlDialect.Unknown"/>.
     /// </summary>
     public static SqlDialect FromProvider(string? provider)
@@ -48,7 +49,7 @@ internal static class SqlDialects
             return SqlDialect.PostgreSql;
         }
 
-        if (Has("SqlServer"))
+        if (Has("SqlServer") || Has("SqlClient"))
         {
             return SqlDialect.SqlServer;
         }

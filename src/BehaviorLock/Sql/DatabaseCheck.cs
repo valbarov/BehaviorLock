@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -24,7 +25,10 @@ internal enum DatabaseMatch
     OtherProvider,
 }
 
-/// <summary>The result for one database, for example <c>Microsoft.EntityFrameworkCore.Sqlite 11.0.0</c>.</summary>
+/// <summary>
+/// The result for one database: an EF Core provider with its version, for example
+/// <c>Microsoft.EntityFrameworkCore.Sqlite 11.0.0</c>, or an ADO.NET driver, for example <c>Npgsql</c>.
+/// </summary>
 internal sealed record DatabaseCheckResult(DatabaseMatch Match, string Database)
 {
     /// <summary>How this database reads strings and comments. The SQL normalizer needs it.</summary>
@@ -35,6 +39,10 @@ internal sealed record DatabaseCheckResult(DatabaseMatch Match, string Database)
 /// Keeps the database provider with the profile. Each provider writes its own SQL, so a profile that was
 /// recorded with one provider matches nothing on another one. Learn mode records the provider.
 /// The other modes compare it with the provider that the app uses.
+/// <para>
+/// A guarded ADO.NET connection is recorded with the name of its driver, without a version: the app writes
+/// that SQL itself, so a new version of the driver does not change it.
+/// </para>
 /// </summary>
 internal sealed class DatabaseCheck(
     EndpointProfile profile,
@@ -50,7 +58,15 @@ internal sealed class DatabaseCheck(
     public DatabaseCheckResult Observe(DbContext context) =>
         _seen.TryGetValue(context.GetType(), out var known)
             ? known
-            : _seen.GetOrAdd(context.GetType(), Inspect(context));
+            : _seen.GetOrAdd(context.GetType(), Inspect(Describe(context)));
+
+    /// <summary>
+    /// Records or compares the driver of this ADO.NET connection. The work is done once per connection type.
+    /// </summary>
+    public DatabaseCheckResult Observe(DbConnection connection) =>
+        _seen.TryGetValue(connection.GetType(), out var known)
+            ? known
+            : _seen.GetOrAdd(connection.GetType(), Inspect(Describe(connection)));
 
     /// <summary>
     /// Observes every context that is registered with <c>AddDbContext</c> and returns the worst result.
@@ -96,6 +112,16 @@ internal sealed class DatabaseCheck(
         return string.IsNullOrEmpty(version) ? name : $"{name} {version}";
     }
 
+    /// <summary>
+    /// Returns the name of the driver of a connection: the name of its assembly, for example <c>Npgsql</c>
+    /// or <c>Microsoft.Data.Sqlite</c>.
+    /// </summary>
+    public static string Describe(DbConnection connection)
+    {
+        var type = connection.GetType();
+        return type.Assembly.GetName().Name ?? type.Namespace ?? type.Name;
+    }
+
     /// <summary>Compares one database with the databases of a profile.</summary>
     public static DatabaseMatch Compare(IReadOnlyCollection<string> recorded, string database)
     {
@@ -131,10 +157,8 @@ internal sealed class DatabaseCheck(
 
     private static string ProviderOf(string database) => database.Split(' ')[0];
 
-    private DatabaseCheckResult Inspect(DbContext context)
+    private DatabaseCheckResult Inspect(string database)
     {
-        var database = Describe(context);
-
         if (options.Value.Mode == GuardMode.Learn)
         {
             profile.AddDatabase(database);

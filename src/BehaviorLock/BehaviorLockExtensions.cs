@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -8,7 +9,10 @@ using Microsoft.Extensions.Options;
 
 namespace BehaviorLock;
 
-/// <summary>Adds the guard to the services, the request pipeline, a <c>DbContext</c> and single endpoints.</summary>
+/// <summary>
+/// Adds the guard to the services, the request pipeline, a <c>DbContext</c>, an ADO.NET connection and
+/// single endpoints.
+/// </summary>
 public static class BehaviorLockExtensions
 {
     /// <summary>
@@ -72,6 +76,7 @@ public static class BehaviorLockExtensions
             provider.GetRequiredService<EndpointProfile>(),
             provider.GetRequiredService<LiveSettings>()));
         services.TryAddSingleton<DatabaseCheck>();
+        services.TryAddSingleton<SqlCommandGuard>();
         services.TryAddSingleton<GuardDbCommandInterceptor>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IViolationSink, LoggingViolationSink>());
 
@@ -99,6 +104,68 @@ public static class BehaviorLockExtensions
     public static DbContextOptionsBuilder UseBehaviorLock(
         this DbContextOptionsBuilder builder, IServiceProvider services) =>
         builder.AddInterceptors(services.GetRequiredService<GuardDbCommandInterceptor>());
+
+    /// <summary>
+    /// Returns a connection that gives every command to the guard before the command runs. Use it for
+    /// Dapper and for plain ADO.NET, in the place of the connection of the driver:
+    /// <code>
+    /// builder.Services.AddScoped&lt;DbConnection&gt;(services =&gt;
+    ///     new NpgsqlConnection(connectionString).WithBehaviorLock(services));
+    /// </code>
+    /// A command gives the same entries in the profile as a command of EF Core: one <c>sql:</c> entry per
+    /// statement and one <c>rows:</c> entry. A stored procedure gives <c>sql: procedure name</c>.
+    /// <para>
+    /// The result owns the connection: dispose the result, and not the connection that you gave.
+    /// Code that needs the connection type of the driver itself, for example a bulk copy, cannot use the
+    /// result. What such code does on the connection of the driver is not checked.
+    /// </para>
+    /// </summary>
+    /// <param name="connection">The connection of the driver, open or closed.</param>
+    /// <param name="services">The services of the app, with the guard of <c>AddBehaviorLock</c>.</param>
+    /// <param name="dialect">
+    /// How the database reads strings and comments. Null means that the name of the driver says it. Give it
+    /// for a driver that the guard does not know: without it, the SQL normalizer keeps every command whose
+    /// text databases read in different ways as it is.
+    /// </param>
+    public static DbConnection WithBehaviorLock(
+        this DbConnection connection, IServiceProvider services, SqlDialect? dialect = null)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(services);
+
+        return GuardedDbConnection.Wrap(
+            connection,
+            services.GetRequiredService<SqlCommandGuard>(),
+            services.GetRequiredService<DatabaseCheck>(),
+            dialect);
+    }
+
+    /// <summary>
+    /// Returns a data source whose connections give every command to the guard; see
+    /// <see cref="WithBehaviorLock(DbConnection, IServiceProvider, SqlDialect?)"/>.
+    /// <code>
+    /// builder.Services.AddSingleton&lt;DbDataSource&gt;(services =&gt;
+    ///     NpgsqlDataSource.Create(connectionString).WithBehaviorLock(services));
+    /// </code>
+    /// The result owns the data source: dispose the result, and not the data source that you gave.
+    /// </summary>
+    /// <param name="dataSource">The data source of the driver.</param>
+    /// <param name="services">The services of the app, with the guard of <c>AddBehaviorLock</c>.</param>
+    /// <param name="dialect">How the database reads strings and comments. Null means that the name of the driver says it.</param>
+    public static DbDataSource WithBehaviorLock(
+        this DbDataSource dataSource, IServiceProvider services, SqlDialect? dialect = null)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        ArgumentNullException.ThrowIfNull(services);
+
+        return dataSource is GuardedDbDataSource
+            ? dataSource
+            : new GuardedDbDataSource(
+                dataSource,
+                services.GetRequiredService<SqlCommandGuard>(),
+                services.GetRequiredService<DatabaseCheck>(),
+                dialect);
+    }
 
     /// <summary>
     /// Sets the guard mode of this endpoint, or of every endpoint in this route group.

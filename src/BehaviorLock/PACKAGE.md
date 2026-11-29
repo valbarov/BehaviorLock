@@ -7,7 +7,7 @@ It does not look for known attack patterns. It only knows the legal behavior, so
 bugs that nobody has seen before, as long as they change what the endpoint touches, who calls it, or how
 much it returns.
 
-> Status: MVP. It targets .NET 10 and .NET 11, and it covers EF Core and `HttpClient`.
+> Status: MVP. It targets .NET 10 and .NET 11, and it covers EF Core, Dapper, plain ADO.NET and `HttpClient`.
 > Read the [known limits](https://github.com/valbarov/BehaviorLock/blob/main/docs/known-limits.md) before you use it.
 
 ## How it works
@@ -46,6 +46,10 @@ builder.Services.AddBehaviorLock(builder.Configuration.GetSection("BehaviorLock"
 builder.Services.AddDbContext<ShopDb>((services, options) => options
     .UseSqlite(connectionString)
     .UseBehaviorLock(services));
+
+// With Dapper or plain ADO.NET: use a guarded connection in the place of the connection of the driver.
+builder.Services.AddScoped<DbConnection>(services =>
+    new SqliteConnection(connectionString).WithBehaviorLock(services));
 
 var app = builder.Build();
 
