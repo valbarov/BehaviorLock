@@ -332,15 +332,6 @@ public sealed class EgressCommandTests : IDisposable
         Assert.Equal(first.Output, second.Output);
     }
 
-    [Fact]
-    public void The_profile_of_the_sample_api_gives_its_two_hosts()
-    {
-        var run = Run("egress", Path.Combine(RepositoryRoot(), "samples", "SampleApi", "behavior.lock.json"));
-
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal("hooks.example.com:443\npayments.example.com:443\n", run.Output);
-    }
-
     [Theory]
     [InlineData]
     [InlineData("deploy")]
@@ -390,16 +381,5 @@ public sealed class EgressCommandTests : IDisposable
 
         var exitCode = Cli.Run(args, output, error);
         return (exitCode, output.ToString(), error.ToString());
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !System.IO.File.Exists(Path.Combine(directory.FullName, "BehaviorLock.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
     }
 }

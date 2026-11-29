@@ -34,6 +34,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="BehaviorLock.Tool.Tests" />
+    <!-- For the test that runs the tool with the recorded profile of the sample API. -->
+    <InternalsVisibleTo Include="BehaviorLock.Tests" />
   </ItemGroup>
 
 </Project>

@@ -32,6 +32,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\samples\SampleApi\SampleApi.csproj" />
     <ProjectReference Include="..\..\src\BehaviorLock\BehaviorLock.csproj" />
+    <!-- The tool and the sample API each have a class Program. The alias keeps the types of the tool out of
+         the global names, so that Program stays the one of the sample API. -->
+    <ProjectReference Include="..\..\src\BehaviorLock.Tool\BehaviorLock.Tool.csproj" Aliases="tool" />
   </ItemGroup>
 
 </Project>
