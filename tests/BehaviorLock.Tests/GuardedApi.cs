@@ -43,8 +43,16 @@ public sealed class GuardedApi : WebApplicationFactory<Program>
     /// <summary>Changes more options of the guard. Null means that the defaults are used.</summary>
     public Action<BehaviorLockOptions>? Configure { get; init; }
 
+    /// <summary>The name of the host environment. Null means Development, the default of the factory.</summary>
+    public string? Environment { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (Environment is not null)
+        {
+            builder.UseEnvironment(Environment);
+        }
+
         builder.UseSetting("ConnectionStrings:Shop", _connectionString);
         builder.ConfigureServices(services =>
         {

@@ -168,7 +168,10 @@ public sealed class ModeReloadTests
         Assert.Equal("true", await Send(api, "/default", HttpStatusCode.OK));
         Assert.Equal(GuardMode.Learn, api.Mode);
         Assert.True(api.LoadedProfile.IsAllowed("GET /default", ModeTestApi.Unknown));
-        Assert.Contains("Learn mode records the profile until the app stops", Assert.Single(api.Logs.Errors));
+        // The test host runs in the Production environment, so Learn mode also logs an error of its own at the start.
+        Assert.Contains(
+            "Learn mode records the profile until the app stops",
+            Assert.Single(api.Logs.Errors, error => !error.Contains("Learn in the Production environment")));
     }
 
     [Fact]

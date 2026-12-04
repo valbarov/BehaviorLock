@@ -218,8 +218,7 @@ public sealed class PendingAccessTests(ProfileFixture fixture) : IDisposable
         return new PendingAccesses(wrapped, store, new EndpointProfile(), NullLogger<PendingAccesses>.Instance);
     }
 
-    private static Dictionary<string, string[]> ReadFile(string path) =>
-        JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path))!;
+    private static Dictionary<string, string[]> ReadFile(string path) => WrittenFile.Read(path);
 
     private static void WriteFile(string path, Dictionary<string, string[]> content) =>
         File.WriteAllText(path, JsonSerializer.Serialize(content));

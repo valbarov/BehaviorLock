@@ -12,7 +12,7 @@
     <Version>0.3.0</Version>
     <Authors>Vadim Albarov</Authors>
     <Copyright>Copyright 2026 Vadim Albarov</Copyright>
-    <Description>Active security for ASP.NET Core APIs. Records what each endpoint touches and blocks everything else.</Description>
+    <Description>Active security for ASP.NET Core APIs. Records the SQL commands, outbound HTTP calls, kinds of caller, row counts and response sizes of each endpoint, and in Enforce mode blocks the ones that are not in the profile.</Description>
     <PackageTags>aspnetcore;security;efcore;httpclient;sql-injection;ssrf;allowlist;rasp</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/valbarov/BehaviorLock</PackageProjectUrl>

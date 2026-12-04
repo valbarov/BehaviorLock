@@ -56,8 +56,12 @@ public sealed class TinyApi : IAsyncDisposable
     public void Change(GuardMode? mode = null, bool? enforceLimits = null) =>
         ReloadableSettings.Change(_app.Configuration, mode, enforceLimits);
 
-    /// <summary>Starts the API with this content of the profile file.</summary>
-    public static async Task<TinyApi> StartAsync(GuardMode mode, string profile, Action<BehaviorLockOptions>? configure = null)
+    /// <summary>
+    /// Starts the API with this content of the profile file. Null as the environment means the environment
+    /// that the variables of the process give, and Production without them.
+    /// </summary>
+    public static async Task<TinyApi> StartAsync(
+        GuardMode mode, string profile, Action<BehaviorLockOptions>? configure = null, string? environment = null)
     {
         var directory = Directory.CreateTempSubdirectory("behaviorlock-").FullName;
         var profilePath = Path.Combine(directory, "behavior.lock.json");
@@ -65,7 +69,8 @@ public sealed class TinyApi : IAsyncDisposable
 
         var violations = new CollectingSink();
         var logs = new CollectingLogs();
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = directory });
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { ContentRootPath = directory, EnvironmentName = environment });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(logs);

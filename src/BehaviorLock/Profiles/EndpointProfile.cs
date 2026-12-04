@@ -36,6 +36,13 @@ public sealed partial class EndpointProfile
     }
 
     /// <summary>
+    /// The format of the profile file that this profile was read from; see <see cref="ProfileFile.CurrentFormat"/>.
+    /// Null when it is not known: for a store of your own, for a missing file, and for a file without endpoints.
+    /// The guard compares it with the format of this version when the app starts.
+    /// </summary>
+    internal int? Format { get; init; }
+
+    /// <summary>
     /// The databases that the profile was recorded with, for example
     /// <c>Microsoft.EntityFrameworkCore.Sqlite 11.0.0</c>. Empty when the recording made no SQL access.
     /// A profile store must keep them with the profile, because the guard compares them with the database

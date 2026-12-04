@@ -24,7 +24,9 @@ internal sealed class ApprovedAccesses(
         }
 
         var location = ProfileFile.Resolve(path, environment);
-        var approved = ProfileFile.Read(location);
+        // A file that cannot be read stops the start in every mode, with an error that names the file.
+        // The approved file is written by hand, so a mistake in it is not rare.
+        var approved = ProfileFile.Read(location, ProfileFileKind.Approved);
 
         if (approved is null)
         {

@@ -33,6 +33,17 @@ public sealed class BehaviorLockOptions
     public GuardMode Mode { get; set; } = GuardMode.Audit;
 
     /// <summary>
+    /// False stops the start of the app when <see cref="Mode"/> is <see cref="GuardMode.Learn"/> and the
+    /// environment is Production. The default is true: the app starts, and the guard logs an error.
+    /// <para>
+    /// Learn mode allows every access and adds it to the profile. In production the guard then protects
+    /// nothing, and the requests of an attacker become legal entries. Most often a wrong configuration
+    /// causes it. Set this option to false in the configuration of production to make such a start fail.
+    /// </para>
+    /// </summary>
+    public bool AllowLearnInProduction { get; set; } = true;
+
+    /// <summary>
     /// Path of the profile file. A relative path is resolved against the content root of the app,
     /// the same directory that holds appsettings.json.
     /// </summary>

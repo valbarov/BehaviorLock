@@ -307,6 +307,54 @@ public sealed class EgressCommandTests : IDisposable
         Assert.Contains("is not a profile", wrong.Error);
     }
 
+    [Theory]
+    [InlineData("", "is not a profile: the file is empty.")]
+    [InlineData("  \n", "is not a profile: the file is empty.")]
+    [InlineData("[ 1, 2 ]", "is not a profile at line 1, position 2: The JSON value could not be converted")]
+    [InlineData("{ \"GET /a\": [ 1 ] }", "is not a profile at line 1, position 16: The JSON value could not be converted to System.String. Path: $['GET /a'][0].")]
+    [InlineData("{ \"GET /a\": [ \"http: GET https://a.example.com\", ] }", "is not a profile at line 1, position 50: The JSON array contains a trailing comma")]
+    [InlineData("{\n  \"GET /a\": [\n    \"http: GET https://a.example.com\"\n  }\n}", "is not a profile at line 4, position 3: '}' is invalid")]
+    public void A_file_that_is_not_a_profile_gives_an_error_with_its_full_path_and_the_place(string content, string problem)
+    {
+        var path = File("broken.json", content);
+
+        var run = Run("egress", path);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Empty(run.Output);
+        Assert.Contains($"The file '{path}' {problem}", run.Error);
+        Assert.DoesNotContain("LineNumber", run.Error);
+        Assert.Contains("Correct the file, or record the profile again.", run.Error);
+    }
+
+    [Fact]
+    public void The_format_key_is_not_an_endpoint()
+    {
+        // Every file that the guard writes starts with the key $format. Its value is a list of strings, like the others.
+        var withFormat = "{ \"$format\": [ \"2\" ]," + Profile[1..];
+        var approved = """{ "$format": [ "2" ], "GET /reports": [ "http: GET https://reports.example.com" ] }""";
+        Assert.Contains("$format", withFormat);
+
+        var run = Run("egress", File("behavior.lock.json", withFormat), File("approved.json", approved), "--format", "json");
+        var plain = Run("egress", File("plain.json", Profile), File("approved-plain.json", approved.Replace("\"$format\": [ \"2\" ], ", "")), "--format", "json");
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(plain.Output, run.Output);
+        Assert.DoesNotContain("$format", run.Output);
+    }
+
+    [Fact]
+    public void A_file_with_a_byte_order_mark_is_read()
+    {
+        var path = Path.Combine(_directory, "bom.json");
+        System.IO.File.WriteAllText(path, Profile, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        var run = Run("egress", path);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal("files.example.com:8080\nhooks.example.com:443\npayments.example.com:443\n", run.Output);
+    }
+
     [Fact]
     public void The_option_output_writes_a_file_and_nothing_else()
     {

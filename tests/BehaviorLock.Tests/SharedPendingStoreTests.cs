@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -317,8 +316,7 @@ public sealed class SharedPendingStoreTests : IDisposable
     private static void Report(PendingAccesses pending, string sql) =>
         pending.Report(new GuardViolation(Endpoint, ResourceAccess.Sql(sql), Blocked: false));
 
-    private Dictionary<string, string[]> ReadFile() =>
-        JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(PendingPath))!;
+    private Dictionary<string, string[]> ReadFile() => WrittenFile.Read(PendingPath);
 
     /// <summary>
     /// A store as an app can write it, with the public types only. It stands for a database table or a

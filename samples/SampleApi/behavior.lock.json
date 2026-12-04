@@ -1,4 +1,7 @@
 {
+  "$format": [
+    "2"
+  ],
   "$database": [
     "Microsoft.EntityFrameworkCore.Sqlite 11.0.0"
   ],

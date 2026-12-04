@@ -5,6 +5,7 @@ Back to the [overview](../README.md#documentation).
 | Option | Default | Meaning |
 |---|---|---|
 | `Mode` | `Audit` | The global mode. It can change while the app runs. See [Modes](modes.md) |
+| `AllowLearnInProduction` | `true` | `false` stops the start of the app when `Mode` is `Learn` and the environment is `Production`. With `true` the app starts and the guard logs an error. See [Learn mode in production](modes.md#learn-mode-in-production) |
 | `ProfilePath` | `behavior.lock.json` | The recorded profile. See [Deploy the profile](profile.md#deploy-the-profile) |
 | `ApprovedPath` | Not set | The file with reviewed accesses. See [Find the gaps in production](profile.md#find-the-gaps-in-production) |
 | `PendingPath` | Not set | The file where the guard writes unknown accesses. Not set means that no file is written. Several instances can write the same file, or each its own file with the placeholders `{machine}` and `{pid}`. See [Find the gaps in production](profile.md#find-the-gaps-in-production) and [Several instances of the app](profile.md#several-instances-of-the-app) |

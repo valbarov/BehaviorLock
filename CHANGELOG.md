@@ -11,6 +11,23 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ### Added
 
+- **The profile file says its format.** Each file that the guard writes now starts with the key `$format`, for
+  example `"$format": [ "2" ]`. Before, the guard could not tell a profile of an older version from a profile
+  that somebody changed. A file without the key has the format 1, the format of version 0.3.0, and it still
+  loads. When the app starts with a profile of an older format, the guard logs one warning that names both
+  formats and says to record the profile again. When the profile has a newer format than the guard knows,
+  `Enforce` mode does not start, because an older version cannot check a newer profile safely. The other modes
+  start and log a warning, and a running app does not change to `Enforce` mode. The pending file gets the key
+  too. In the approved file it is optional. The guard never reads the key as an endpoint, and the tool
+  `behaviorlock egress` skips it. A file without endpoints and a profile from a store of your own are not
+  compared. See [Format of the profile file](docs/profile.md#format-of-the-profile-file).
+- **An error for `Learn` mode in production.** `Learn` mode allows every access and adds it to the profile. So
+  when an app starts in `Learn` mode in the `Production` environment, for example after a wrong configuration,
+  the guard protects nothing, and the requests of an attacker become legal entries. Before, nothing said so.
+  Now the guard logs an error at the start. The new option `AllowLearnInProduction`, `true` by default, makes
+  such a start fail when it is `false`. A running app cannot change to `Learn` mode, so the start is the only
+  place to check. See [Learn mode in production](docs/modes.md#learn-mode-in-production).
+
 - **A limit for the rows that one command changes.** Before, an `INSERT`, `UPDATE` or `DELETE` with a legal
   shape could change any number of rows, for example `UPDATE Orders SET Status = ? WHERE CustomerId = ?` with
   the id of another customer. Now `Learn` mode records the highest number per command, like the `rows:` limit
@@ -39,6 +56,17 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ### Fixed
 
+- **A profile file that cannot be read gives an error that names the file.** Before, a JSON error in the
+  profile or in the approved file stopped the start with an error of the JSON reader, like
+  `'}' is invalid after a value. LineNumber: 12`, without the name of the file. Now the error names the full
+  path, the line and the position counted from 1, and what to do. The same holds for the pending file and for
+  the tool `behaviorlock egress`. Such a file still stops the start in every mode, and the guard never uses an
+  empty profile in its place. An empty file is now an error of its own. A byte order mark at the start of the
+  file is allowed. See [Format of the profile file](docs/profile.md#format-of-the-profile-file).
+- **The package descriptions no longer say that the guard blocks everything else.** They now name what it
+  checks: SQL commands, outbound HTTP calls, the kind of caller and the limits, and Redis commands with the
+  Redis package. The guard does not check file access, process start or code outside a scope; see
+  [Known limits](docs/known-limits.md).
 - **An attack on one endpoint no longer fills the whole pending file.** Each blocked injection attempt can
   give a new SQL shape. Before, a scanner that hit one endpoint filled all `PendingLimit` places (default
   1000) in seconds. After that, the real gaps of every other endpoint were not written, so the file did not
@@ -104,6 +132,16 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ### Changed
 
+- **A profile file with a wrong shape stops the start with a clear error.** This holds for the profile, the
+  approved file and the pending file. Before, an endpoint with `null` in place of its list, or `null` as an
+  entry, stopped the start with a `NullReferenceException`. A key that was in the file twice gave only one of
+  its two lists. An entry without a kind, like `SELECT 1` in place of `sql: SELECT 1`, was kept and matched
+  nothing. Now each of them gives an `InvalidDataException` with the path, the line and the position. An entry
+  of an endpoint must have the form `kind: key`. An entry of a kind that this version does not know is still
+  kept, and it allows nothing. A `null` line in `$dropped` is still left out.
+- **Every file that the guard writes starts with the key `$format`.** So the recorded profile of the sample and
+  of each app changes by this key at the next recording. Version 0.3.0 reads the key as an endpoint that
+  matches no request.
 - **Some SQL shapes change, so a profile with them must be recorded again.** Shapes without the parts below
   do not change. The usual parameters of EF Core, Dapper, Npgsql, SQLite, MySqlConnector and SqlClient still
   become `?` as before.
