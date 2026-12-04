@@ -29,6 +29,16 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   guard that runs the request again, like `UseStatusCodePagesWithReExecute`, gives the same error. An endpoint
   without a route pattern, which other middleware can set, gets a warning once, because it is not checked.
   A 404 or a wrong HTTP method gives no log. See [Known limits](docs/known-limits.md).
+- **Several hosts can record the profile at the same time.** Before, each host in `Learn` mode wrote its
+  own profile over the file when it stopped. So when test classes with their own `WebApplicationFactory` ran
+  in parallel, the last host won, and the entries of the other hosts were lost. A reader could also get a
+  half-written file. Now a host holds a lock file next to the profile, reads the file as it is now, adds its
+  own entries and keeps the higher limit, and replaces the file in one step. The result does not depend on
+  the order in which the hosts stop. This also works between processes. The lock file has the name of the
+  profile with `.lock` at the end; add it to `.gitignore`. When the file on disk is not valid JSON, or the
+  lock file is not free within 30 seconds, the stop of the host fails with an error that names the file, and
+  the file is not changed. `IProfileStore` does not change. See
+  [Check the profile in CI](docs/profile.md#check-the-profile-in-ci).
 
 ### Changed
 

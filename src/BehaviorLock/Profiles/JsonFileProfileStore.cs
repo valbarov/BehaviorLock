@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -15,17 +16,70 @@ public interface IProfileStore
     /// <summary>Loads the profile. Returns an empty profile when none is stored.</summary>
     EndpointProfile Load();
 
-    /// <summary>Saves the profile with its <see cref="EndpointProfile.Databases"/>. Learn mode calls it when the host stops.</summary>
+    /// <summary>
+    /// Saves the profile with its <see cref="EndpointProfile.Databases"/>. Learn mode calls it when the host stops.
+    /// <para>
+    /// Several hosts can record at the same time and save to the same place, for example the test classes of
+    /// one test run. Then a store should add the profile to what it has in that moment, and not replace it.
+    /// Else the last host that stops wins, and the entries of the other hosts are lost.
+    /// </para>
+    /// </summary>
     void Save(EndpointProfile profile);
 }
 
-/// <summary>Stores the profile as a readable JSON file: endpoint key → sorted list of accesses.</summary>
+/// <summary>
+/// Stores the profile as a readable JSON file: endpoint key → sorted list of accesses.
+/// <para>
+/// Several hosts can save to the same file, also from several processes. A save holds a lock file next to the
+/// profile file, reads the file as it is now, and adds the profile to it. Of two limits for the same thing, the
+/// higher one stays. So the file is the same as if one host had recorded all of it, and the order in which the
+/// hosts stop does not change it. The lock file has the name of the profile file with <c>.lock</c> at the end.
+/// </para>
+/// </summary>
 internal sealed class JsonFileProfileStore(IOptions<BehaviorLockOptions> options, IHostEnvironment environment) : IProfileStore
 {
     /// <summary>The full path of the profile file. A relative path is resolved against the content root.</summary>
     public string Location => ProfileFile.Resolve(options.Value.ProfilePath, environment);
 
+    /// <summary>
+    /// How long a save waits for the lock file while another host holds it. A host holds it for one read and
+    /// one write of the file, but many test hosts can stop in the same moment.
+    /// </summary>
+    internal TimeSpan LockTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
     public EndpointProfile Load() => ProfileFile.Read(Location) ?? new EndpointProfile();
 
-    public void Save(EndpointProfile profile) => ProfileFile.Write(Location, profile);
+    public void Save(EndpointProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var location = Location;
+
+        try
+        {
+            ProfileFile.Update(location, LockTimeout, stored =>
+            {
+                stored.Merge(profile);
+                foreach (var database in profile.Databases)
+                {
+                    stored.AddDatabase(database);
+                }
+
+                return stored;
+            });
+        }
+        catch (JsonException exception)
+        {
+            // The file on disk is not changed, so the entries of the other hosts stay.
+            throw new InvalidDataException(
+                $"BehaviorLock did not save the recorded profile: the profile file '{location}' is not valid JSON. " +
+                "The file was not changed. Correct or delete the file, and record again.",
+                exception);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException(
+                $"BehaviorLock did not save the recorded profile to '{location}'. {exception.Message}",
+                exception);
+        }
+    }
 }
