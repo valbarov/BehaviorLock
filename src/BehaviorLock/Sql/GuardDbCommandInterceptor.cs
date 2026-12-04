@@ -42,6 +42,19 @@ internal sealed class GuardDbCommandInterceptor(
         return new(result);
     }
 
+    public override int NonQueryExecuted(DbCommand command, CommandExecutedEventData eventData, int result)
+    {
+        CheckAffected(command, eventData, result);
+        return result;
+    }
+
+    public override ValueTask<int> NonQueryExecutedAsync(
+        DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        CheckAffected(command, eventData, result);
+        return new(result);
+    }
+
     public override InterceptionResult<object> ScalarExecuting(
         DbCommand command, CommandEventData eventData, InterceptionResult<object> result)
     {
@@ -88,10 +101,24 @@ internal sealed class GuardDbCommandInterceptor(
     /// </summary>
     private void CheckRows(DbCommand command, DataReaderClosingEventData eventData)
     {
-        if (commands.ChecksRows && commands.IsActive)
+        if (commands.ChecksLimits && commands.IsActive)
         {
             var shapes = commands.ShapesOf(command.CommandText, DialectOf(eventData.Context), command.Parameters);
             commands.CheckRows(shapes, eventData.ReadCount);
+            commands.CheckAffected(shapes, eventData.RecordsAffected);
+        }
+    }
+
+    /// <summary>
+    /// The number of changed rows is known only after the command ran. Inside a transaction the exception makes
+    /// EF Core or the app roll back. A command without a transaction is already committed.
+    /// </summary>
+    private void CheckAffected(DbCommand command, CommandEventData eventData, int affected)
+    {
+        if (affected >= 0 && commands.ChecksLimits && commands.IsActive)
+        {
+            var shapes = commands.ShapesOf(command.CommandText, DialectOf(eventData.Context), command.Parameters);
+            commands.CheckAffected(shapes, affected);
         }
     }
 

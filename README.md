@@ -38,6 +38,7 @@ An access is one of:
 | `caller` | The kind of caller: anonymous, or signed in with a list of roles and of chosen claims. See [Callers](docs/checks.md#callers) | `signed in, role admin` |
 | `redis` | The method of the Redis client and the shape of each key. It needs the package `BehaviorLock.StackExchangeRedis`. See [Redis](docs/redis.md) | `StringGet user:?:cart` |
 | `rows` | The largest number of rows that one command returns. See [Limits](docs/checks.md#limits) | `up to 10 from SELECT * FROM Products WHERE Name LIKE ?` |
+| `affected` | The largest number of rows that one command changes. See [Limits](docs/checks.md#limits) | `up to 1 from DELETE FROM Orders WHERE Id = ?` |
 | `response` | The largest size of the response body. See [Limits](docs/checks.md#limits) | `up to 1000 bytes` |
 
 A profile looks like this (see the full one in [samples/SampleApi/behavior.lock.json](samples/SampleApi/behavior.lock.json)):

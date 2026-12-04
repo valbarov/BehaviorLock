@@ -7,8 +7,9 @@ using System.Reflection;
 namespace BehaviorLock;
 
 /// <summary>
-/// The command of a guarded connection. It gives its text to the guard before it runs, and it counts the
-/// rows that the app reads. Everything else goes to the command of the driver.
+/// The command of a guarded connection. It gives its text to the guard before it runs, it counts the
+/// rows that the app reads, and it gives the number of changed rows to the guard after it ran. Everything
+/// else goes to the command of the driver.
 /// <para>
 /// Dapper sets the properties <see cref="BindByName"/>, <see cref="InitialLONGFetchSize"/> and
 /// <see cref="FetchSize"/> on the command of an Oracle driver. It finds them by their names on the type of
@@ -124,26 +125,69 @@ internal sealed class GuardedDbCommand : DbCommand
 
     public override int ExecuteNonQuery()
     {
-        Check();
-        return _inner.ExecuteNonQuery();
+        var shapes = Check();
+        var affected = _inner.ExecuteNonQuery();
+        CheckAffected(shapes, affected);
+        return affected;
     }
 
-    public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
+    public override async Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
     {
-        Check();
-        return _inner.ExecuteNonQueryAsync(cancellationToken);
+        var shapes = Check();
+        var affected = await _inner.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        CheckAffected(shapes, affected);
+        return affected;
     }
 
     public override object? ExecuteScalar()
     {
-        Check();
-        return _inner.ExecuteScalar();
+        var shapes = Check();
+        if (!ChecksLimits(shapes))
+        {
+            return _inner.ExecuteScalar();
+        }
+
+        // ExecuteScalar does not give the number of changed rows, but the reader does. A command like
+        // INSERT ... RETURNING Id can change rows, so the value is read from a reader of the driver.
+        object? value;
+        int affected;
+        using (var reader = _inner.ExecuteReader())
+        {
+            value = reader.Read() && reader.FieldCount > 0 ? reader.GetValue(0) : null;
+
+            // Closing runs the rest of the command, so the number is complete only after it.
+            reader.Close();
+            affected = reader.RecordsAffected;
+        }
+
+        CheckAffected(shapes, affected);
+        return value;
     }
 
-    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
+    public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
     {
-        Check();
-        return _inner.ExecuteScalarAsync(cancellationToken);
+        var shapes = Check();
+        if (!ChecksLimits(shapes))
+        {
+            return await _inner.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // See ExecuteScalar.
+        object? value;
+        int affected;
+        var reader = await _inner.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            value = await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && reader.FieldCount > 0
+                ? reader.GetValue(0)
+                : null;
+
+            await reader.CloseAsync().ConfigureAwait(false);
+            affected = reader.RecordsAffected;
+        }
+
+        CheckAffected(shapes, affected);
+        return value;
     }
 
     public override async ValueTask DisposeAsync()
@@ -199,11 +243,24 @@ internal sealed class GuardedDbCommand : DbCommand
             : commands.CheckName(type, _inner.CommandText);
     }
 
-    // Without a row check the app gets the reader of the driver itself.
+    // Without a limit check the app gets the reader of the driver itself.
     private DbDataReader Guarded(DbDataReader reader, CommandShapes? shapes) =>
-        shapes is null || !_owner.Commands.ChecksRows
-            ? reader
-            : new GuardedDbDataReader(reader, _owner.Commands, shapes);
+        ChecksLimits(shapes) ? new GuardedDbDataReader(reader, _owner.Commands, shapes) : reader;
+
+    private bool ChecksLimits([NotNullWhen(true)] CommandShapes? shapes) =>
+        shapes is not null && _owner.Commands.ChecksLimits;
+
+    /// <summary>
+    /// Checks the number of rows that the command changed. The command has run, so a blocked write is undone
+    /// only when it runs in a transaction that the app then rolls back.
+    /// </summary>
+    private void CheckAffected(CommandShapes? shapes, int affected)
+    {
+        if (shapes is not null)
+        {
+            _owner.Commands.CheckAffected(shapes, affected);
+        }
+    }
 
     private T GetDriverValue<T>(string name, T missing) =>
         DriverProperty(name, typeof(T)) is { CanRead: true } property ? (T)property.GetValue(_inner)! : missing;

@@ -9,6 +9,25 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ## [Unreleased]
 
+### Added
+
+- **A limit for the rows that one command changes.** Before, an `INSERT`, `UPDATE` or `DELETE` with a legal
+  shape could change any number of rows, for example `UPDATE Orders SET Status = ? WHERE CustomerId = ?` with
+  the id of another customer. Now `Learn` mode records the highest number per command, like the `rows:` limit
+  for read rows, for example `affected: up to 1 from DELETE FROM Orders WHERE Id = ?`. The entry has the same
+  key as the `rows:` entry of the command. The number is rounded up in the same steps, and `CheckLimits`,
+  `EnforceLimits`, the pending file, the approved file and the metrics work as for the other limits. The
+  number comes from `ExecuteNonQuery`, from `RecordsAffected` of a reader when it closes, and on a guarded
+  connection from `ExecuteScalar`. So it covers EF Core `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSqlRaw` and
+  `SaveChanges`, Dapper and plain ADO.NET. -1, which means that the number is not known, is ignored. The
+  database gives the number only after the command ran. In a transaction the exception makes the app or
+  EF Core roll back; EF Core `SaveChanges` uses a transaction only when it sends more than one command. In
+  auto-commit mode the write stays: the guard stops the request with a 403 and reports
+  it, but it cannot undo the write. A profile from an older version has no `affected:` entries and works as
+  before, without this limit. A new recording adds the entries. `ResourceAccess.Affected` is new. On a guarded
+  connection, `ExecuteScalar` now reads its value from a reader of the driver while the limits are checked.
+  See [Limits](docs/checks.md#limits).
+
 ### Fixed
 
 - **Each action of a conventional MVC route has its own profile entry.** With a route like

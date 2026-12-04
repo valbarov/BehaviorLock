@@ -352,9 +352,15 @@ public sealed class AdoNetTests(AdoProfile profile) : IClassFixture<AdoProfile>,
         connection.Execute(" dbo.GetOrders2 ", new { year = 2026 }, commandType: CommandType.StoredProcedure);
         connection.Query("dbo.ReadOrders", commandType: CommandType.StoredProcedure).ToList();
 
-        // A name is not normalized: the 2 stays.
+        // A name is not normalized: the 2 stays. The driver of the test says that no row changed.
         Assert.Equal(
-            ["rows: up to 1 from procedure dbo.ReadOrders", "sql: procedure dbo.GetOrders2", "sql: procedure dbo.ReadOrders"],
+            [
+                "affected: up to 0 from procedure dbo.GetOrders2",
+                "affected: up to 0 from procedure dbo.ReadOrders",
+                "rows: up to 1 from procedure dbo.ReadOrders",
+                "sql: procedure dbo.GetOrders2",
+                "sql: procedure dbo.ReadOrders",
+            ],
             api.Services.GetRequiredService<EndpointProfile>().ToDictionary()[AdoApi.Job]);
     }
 

@@ -10,7 +10,8 @@ namespace BehaviorLock;
 /// <c>sql-batch</c> when it has several.
 /// </param>
 /// <param name="Rows">The <c>rows</c> limit of the command, without a real number.</param>
-internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess Rows)
+/// <param name="Affected">The <c>affected</c> limit of the command, with the same key, without a real number.</param>
+internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess Rows, ResourceAccess Affected)
 {
     /// <summary>
     /// The names that became <c>?</c> but are parameters only when the command has a parameter of that name.
@@ -68,9 +69,9 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
 
     private static CommandShapes FromStatements(IReadOnlyList<string> statements)
     {
-        // One command has one reader, so the count belongs to all statements of the command together.
-        // Equal statements, for example three INSERT statements, give the limit of that one shape,
-        // so the number of statements is not part of the key.
+        // One command has one reader and one number of changed rows, so a count belongs to all statements of
+        // the command together. Equal statements, for example three INSERT statements, give the limit of that
+        // one shape, so the number of statements is not part of the key.
         var shapes = statements.Count == 1 ? statements[0] : string.Join("; ", statements.Distinct());
 
         // A command with several statements gives a sql-batch access for each of them, also when they are
@@ -79,7 +80,8 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
         // normalized is one statement: its entry is the whole text, and only the same text matches it.
         Func<string, ResourceAccess> access = statements.Count == 1 ? ResourceAccess.Sql : ResourceAccess.SqlBatch;
 
-        return new CommandShapes([.. statements.Select(access)], ResourceAccess.Rows(shapes, 0));
+        return new CommandShapes(
+            [.. statements.Select(access)], ResourceAccess.Rows(shapes, 0), ResourceAccess.Affected(shapes, 0));
     }
 
     /// <summary>
@@ -89,7 +91,8 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
     public static CommandShapes ForName(CommandType type, string name)
     {
         var shape = $"{(type == CommandType.StoredProcedure ? "procedure" : "table")} {name.Trim()}";
-        return new CommandShapes([ResourceAccess.Sql(shape)], ResourceAccess.Rows(shape, 0));
+        return new CommandShapes(
+            [ResourceAccess.Sql(shape)], ResourceAccess.Rows(shape, 0), ResourceAccess.Affected(shape, 0));
     }
 }
 

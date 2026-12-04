@@ -19,7 +19,8 @@ much it returns.
 3. **Enforce.** In production the guard checks each access before it runs. An access that is not in the
    profile never runs. The request gets a 403 and an alert is raised.
 
-A profile entry is a SQL statement shape, an outbound host, a kind of caller, a number of rows or a response size:
+A profile entry is a SQL statement shape, an outbound host, a kind of caller, a number of rows that a command
+reads or changes, or a response size:
 
 ```json
 {
