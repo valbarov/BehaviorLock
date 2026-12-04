@@ -53,7 +53,8 @@ public sealed class SharedPendingStoreTests : IDisposable
 
         await Task.WhenAll(Enumerable.Range(0, instances).Select(instance => Task.Run(() =>
         {
-            var pending = Instance();
+            // All accesses are of one endpoint, so its limit must not stop them.
+            var pending = Instance(perEndpoint: instances * rounds);
             for (var round = 0; round < rounds; round++)
             {
                 Report(pending, $"SELECT * FROM T{instance}_{round}");
@@ -278,9 +279,15 @@ public sealed class SharedPendingStoreTests : IDisposable
     }
 
     /// <summary>The collector of one instance, with a file store of its own for the shared file.</summary>
-    private PendingAccesses Instance(EndpointProfile? profile = null, int limit = 1000, TimeSpan? lockTimeout = null)
+    private PendingAccesses Instance(
+        EndpointProfile? profile = null, int limit = 1000, TimeSpan? lockTimeout = null, int? perEndpoint = null)
     {
-        var options = Options.Create(new BehaviorLockOptions { PendingPath = PendingPath, PendingLimit = limit });
+        var options = Options.Create(new BehaviorLockOptions
+        {
+            PendingPath = PendingPath,
+            PendingLimit = limit,
+            PendingLimitPerEndpoint = perEndpoint,
+        });
         var store = new JsonFilePendingStore(options, new ContentRoot(_directory))
         {
             // A slow test machine must not make a test fail that does not test the wait.

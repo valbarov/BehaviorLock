@@ -14,6 +14,7 @@ public sealed partial class EndpointProfile
 {
     private readonly Dictionary<string, Entries> _endpoints = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _databases = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, long> _dropped = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
 
     /// <summary>Creates an empty profile.</summary>
@@ -57,6 +58,60 @@ public sealed partial class EndpointProfile
         lock (_lock)
         {
             _databases.Add(database);
+        }
+    }
+
+    /// <summary>
+    /// Only for pending accesses: the number of accesses per endpoint that were not stored, because the
+    /// endpoint or the whole store had as many accesses as the options allow. The same access counts each
+    /// time it comes. A number here means that the list of the endpoint is not complete, and often that
+    /// the endpoint was attacked. A pending store of your own must keep these numbers with the accesses.
+    /// </summary>
+    public IReadOnlyDictionary<string, long> DroppedAccesses
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return new SortedDictionary<string, long>(_dropped, StringComparer.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds to the number of accesses of an endpoint that were not stored; see <see cref="DroppedAccesses"/>.
+    /// A pending store calls it when it loads the accesses.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative.</exception>
+    public void AddDroppedAccesses(string endpoint, long count)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+        lock (_lock)
+        {
+            AddDropped(endpoint, count);
+        }
+    }
+
+    /// <summary>
+    /// Adds the numbers of accesses that were not stored. A new endpoint is added only while fewer than
+    /// <paramref name="maxEndpoints"/> endpoints have a number. Returns true when a number changed.
+    /// </summary>
+    internal bool AddDroppedAccesses(IReadOnlyDictionary<string, long> counts, int maxEndpoints)
+    {
+        lock (_lock)
+        {
+            var changed = false;
+            foreach (var (endpoint, count) in counts)
+            {
+                if (count > 0 && (_dropped.ContainsKey(endpoint) || _dropped.Count < maxEndpoints))
+                {
+                    changed |= AddDropped(endpoint, count);
+                }
+            }
+
+            return changed;
         }
     }
 
@@ -171,15 +226,32 @@ public sealed partial class EndpointProfile
         }
     }
 
+    /// <summary>The number of accesses of one endpoint. A limit counts as one access.</summary>
+    internal int AccessCountOf(string endpoint)
+    {
+        lock (_lock)
+        {
+            return _endpoints.TryGetValue(endpoint, out var entries) ? entries.Count : 0;
+        }
+    }
+
     /// <summary>
     /// Adds all endpoints and accesses of the other profile. Of two limits for the same thing, the higher one stays.
-    /// Returns the number of accesses that are new or higher.
+    /// Returns the number of accesses that are new or higher. <see cref="DroppedAccesses"/> are not added.
     /// <para>
-    /// With <paramref name="atMost"/>, it stops when this profile has that many accesses. The rest is left out,
-    /// also a higher number for a limit that is already here.
+    /// With <paramref name="atMost"/>, a new access is left out when this profile has that many accesses.
+    /// With <paramref name="atMostPerEndpoint"/>, a new access is left out when its endpoint has that many.
+    /// A higher number for a limit that is already here takes no new place, so it is always added.
+    /// <paramref name="leftOut"/> gets each access that is left out: its endpoint, and true when the endpoint
+    /// was full, or false when the whole profile was full. The accesses are added in the sorted order of the
+    /// other profile, so the result does not depend on the order in which they were collected.
     /// </para>
     /// </summary>
-    internal int Merge(EndpointProfile other, int atMost = int.MaxValue)
+    internal int Merge(
+        EndpointProfile other,
+        int atMost = int.MaxValue,
+        int atMostPerEndpoint = int.MaxValue,
+        Action<string, bool>? leftOut = null)
     {
         var source = other.ToDictionary();
 
@@ -190,18 +262,29 @@ public sealed partial class EndpointProfile
 
             foreach (var (endpoint, accesses) in source)
             {
-                if (count >= atMost)
+                _endpoints.TryGetValue(endpoint, out var target);
+
+                // An endpoint without accesses takes no place.
+                if (accesses.Length == 0 && target is null && count < atMost)
                 {
-                    break;
+                    GetOrAdd(endpoint);
                 }
 
-                var target = GetOrAdd(endpoint);
                 foreach (var access in accesses)
                 {
-                    if (count >= atMost)
+                    // The endpoint is added only with its first access. So an endpoint whose accesses are all
+                    // left out does not appear as an empty entry.
+                    if (target is null || target.TakesPlace(access))
                     {
-                        break;
+                        var endpointFull = (target?.Count ?? 0) >= atMostPerEndpoint;
+                        if (endpointFull || count >= atMost)
+                        {
+                            leftOut?.Invoke(endpoint, endpointFull);
+                            continue;
+                        }
                     }
+
+                    target ??= GetOrAdd(endpoint);
 
                     // A higher limit takes the place of the lower one, so it changes the profile but not the count.
                     var before = target.Count;
@@ -217,10 +300,21 @@ public sealed partial class EndpointProfile
         }
     }
 
-    /// <summary>Returns a new profile with the endpoints and accesses of this one, without <see cref="Databases"/>.</summary>
-    internal EndpointProfile Copy() => new(ToDictionary());
+    /// <summary>
+    /// Returns a new profile with the endpoints, accesses and <see cref="DroppedAccesses"/> of this one,
+    /// without <see cref="Databases"/>.
+    /// </summary>
+    internal EndpointProfile Copy()
+    {
+        var copy = new EndpointProfile(ToDictionary());
+        copy.AddDroppedAccesses(DroppedAccesses, int.MaxValue);
+        return copy;
+    }
 
-    /// <summary>Returns a new profile with the accesses of this profile that the other profile does not allow.</summary>
+    /// <summary>
+    /// Returns a new profile with the accesses of this profile that the other profile does not allow.
+    /// <see cref="DroppedAccesses"/> stay: only a person decides that the list of an endpoint is complete.
+    /// </summary>
     internal EndpointProfile Except(EndpointProfile other)
     {
         var rest = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -234,7 +328,9 @@ public sealed partial class EndpointProfile
             }
         }
 
-        return new EndpointProfile(rest);
+        var result = new EndpointProfile(rest);
+        result.AddDroppedAccesses(DroppedAccesses, int.MaxValue);
+        return result;
     }
 
     /// <summary>True when the profile has this endpoint, also when the endpoint has no accesses.</summary>
@@ -295,6 +391,20 @@ public sealed partial class EndpointProfile
         return entries;
     }
 
+    /// <summary>Call it inside the lock. Stops at <see cref="long.MaxValue"/>. Returns true when the number changed.</summary>
+    private bool AddDropped(string endpoint, long count)
+    {
+        _dropped.TryGetValue(endpoint, out var known);
+        var sum = count > long.MaxValue - known ? long.MaxValue : known + count;
+        if (sum == known)
+        {
+            return false;
+        }
+
+        _dropped[endpoint] = sum;
+        return true;
+    }
+
     // "rows: up to 100 from SELECT ..." gives the kind "rows", the number 100 and the key "from SELECT ...".
     // A command that is not normalized can have line breaks, so the key can have them too.
     [GeneratedRegex(@"\A(?<kind>[^:]+): up to (?<number>[0-9]+) (?<key>.+)\z", RegexOptions.Singleline)]
@@ -315,6 +425,13 @@ public sealed partial class EndpointProfile
         /// <summary>Adds an entry of a profile file. Returns true when it is new, or a higher limit.</summary>
         public bool Add(string entry) =>
             TryReadLimit(entry, out var limit, out var number) ? Raise(limit, number) : Accesses.Add(entry);
+
+        /// <summary>
+        /// True when the entry would raise <see cref="Count"/>: a new access, or a limit that is not here.
+        /// A higher number for a limit that is here takes no new place.
+        /// </summary>
+        public bool TakesPlace(string entry) =>
+            TryReadLimit(entry, out var limit, out _) ? !Limits.ContainsKey(limit) : !Accesses.Contains(entry);
 
         public bool Allows(string entry) =>
             TryReadLimit(entry, out var limit, out var number)

@@ -27,8 +27,29 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   before, without this limit. A new recording adds the entries. `ResourceAccess.Affected` is new. On a guarded
   connection, `ExecuteScalar` now reads its value from a reader of the driver while the limits are checked.
   See [Limits](docs/checks.md#limits).
+- **The option `PendingLimitPerEndpoint`: a limit per endpoint in the pending file.** It is the largest
+  number of accesses of one endpoint, of all instances together. Not set means 50, or `PendingLimit` when
+  that is smaller. With the default `PendingLimit` of 1000, at least 20 endpoints fit in the file.
+  `PendingLimit` stays the limit of the whole file. Accesses over a limit are counted per endpoint in the
+  new key `$dropped` of the pending file, in the new counter `behaviorlock.pending.dropped` with the tags
+  `behaviorlock.endpoint` and `behaviorlock.limit`, and in a warning that comes once per endpoint. The new
+  members `EndpointProfile.DroppedAccesses` and `EndpointProfile.AddDroppedAccesses` let a pending store of
+  your own keep the numbers. See
+  [Accesses that the file did not keep](docs/profile.md#accesses-that-the-file-did-not-keep).
 
 ### Fixed
+
+- **An attack on one endpoint no longer fills the whole pending file.** Each blocked injection attempt can
+  give a new SQL shape. Before, a scanner that hit one endpoint filled all `PendingLimit` places (default
+  1000) in seconds. After that, the real gaps of every other endpoint were not written, so the file did not
+  show them, and most of its content came from the attacker. Now one endpoint gets at most
+  `PendingLimitPerEndpoint` places (default 50), and `$dropped` says that its list is not complete. No
+  entry ever pushes out another one, so an attacker cannot remove the entries that are in the file. This
+  also holds for a file that several instances share: each instance adds its accesses in sorted order while
+  they fit, and the numbers of dropped accesses of all instances are added up.
+- **A higher number for a limit in the pending file is written also when the file is full.** A limit has
+  one entry whatever its number, so a higher number takes no new place. Before, it was dropped when the file
+  was full.
 
 - **Each action of a conventional MVC route has its own profile entry.** With a route like
   `{controller=Home}/{action=Index}/{id?}`, all actions share the same route pattern. Before, they all had one
@@ -116,6 +137,19 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   such a command in the approved file needs the kind `sql-batch:`; change it by hand. Commands with one
   statement keep their `sql:` entries, and the `rows:` entries do not change. EF Core with SQLite sends one
   statement per command, so its entries do not change either.
+
+- **The pending file can have the new key `$dropped`.** It is a list of lines like
+  `GET /search: 9950 accesses`, at the top of the file. A file without it, for example from version 0.3.0, is
+  read as before. The guard never reads `$dropped` as an endpoint, also not in the approved file or the
+  profile, so a pending file that is copied to the approved file stays safe. The tool `behaviorlock egress`
+  skips it like `$database`. Version 0.3.0 reads the key as an endpoint that matches no request. An endpoint
+  that has more entries than `PendingLimitPerEndpoint` in an old file keeps them all, but gets no new ones.
+  See [Accesses that the file did not keep](docs/profile.md#accesses-that-the-file-did-not-keep).
+
+- **A `PendingLimit` below 1 stops the start of the app.** So does a `PendingLimitPerEndpoint` below 1 or
+  above `PendingLimit`. The error is an `OptionsValidationException` that names the option. Before, a
+  `PendingLimit` of 0 or less meant that no pending access was written; to write none, leave `PendingPath`
+  empty.
 
 ## [0.3.0] - 2026-11-29
 
