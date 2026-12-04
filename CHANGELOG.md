@@ -17,6 +17,12 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   names the controller and the action, and the area or page when the pattern has them as route parameters,
   for example `GET {controller=Home}/{action=Index}/{id?} (controller: Home, action: Secret)`. See
   [The key of an endpoint](docs/profile.md#the-key-of-an-endpoint).
+- **The startup warning and `EndpointCoverage.FindUnprofiled` name the endpoints that take every HTTP method.**
+  An endpoint from `app.Map` or `MapFallback`, or a conventional MVC action without an attribute like
+  `[HttpGet]`, has no fixed method. Before, such an endpoint was never named, so the coverage looked complete
+  when it was not. Now it is named when the profile does not have it with any method, with `*` as the method,
+  for example `* /reports`. The key that the guard uses for a request does not change. See
+  [Record the profile from tests](docs/profile.md#record-the-profile-from-tests).
 
 ### Changed
 

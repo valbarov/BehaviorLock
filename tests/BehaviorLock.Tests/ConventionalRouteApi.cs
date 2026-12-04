@@ -9,7 +9,8 @@ namespace BehaviorLock.Tests;
 
 /// <summary>
 /// A tiny API on a test server with a conventional MVC route. The route is the pattern of several actions.
-/// It also has an attribute-routed controller, <see cref="ModeTestController"/>, and one minimal API.
+/// It also has an attribute-routed controller, <see cref="ModeTestController"/>, and two minimal APIs.
+/// <c>/any</c> and the action <see cref="HomeController.Any"/> take every HTTP method.
 /// Every endpoint makes the same SQL access, so no database is needed. The profile file is in a temporary directory.
 /// </summary>
 public sealed class ConventionalRouteApi : IAsyncDisposable
@@ -21,17 +22,21 @@ public sealed class ConventionalRouteApi : IAsyncDisposable
     private readonly string _directory;
     private readonly WebApplication _app;
 
-    private ConventionalRouteApi(string directory, WebApplication app, CollectingSink violations)
+    private ConventionalRouteApi(string directory, WebApplication app, CollectingSink violations, CollectingLogs logs)
     {
         _directory = directory;
         _app = app;
         Violations = violations;
+        Logs = logs;
         Client = app.GetTestClient();
     }
 
     public HttpClient Client { get; }
 
     public CollectingSink Violations { get; }
+
+    /// <summary>The log lines of the guard.</summary>
+    public CollectingLogs Logs { get; }
 
     public EndpointProfile Profile => _app.Services.GetRequiredService<EndpointProfile>();
 
@@ -45,9 +50,11 @@ public sealed class ConventionalRouteApi : IAsyncDisposable
         await File.WriteAllTextAsync(profilePath, profile);
 
         var violations = new CollectingSink();
+        var logs = new CollectingLogs();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = directory });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(logs);
         ReloadableSettings.Add(builder.Configuration, mode);
         builder.Services.AddBehaviorLock(
             builder.Configuration.GetSection(ReloadableSettings.Section), options => options.ProfilePath = profilePath);
@@ -59,6 +66,7 @@ public sealed class ConventionalRouteApi : IAsyncDisposable
         app.UseBehaviorLock();
 
         app.MapGet("/minimal", Touch);
+        app.Map("/any", Touch);
         app.MapControllers();
         app.MapControllerRoute("default", Route);
 
@@ -73,7 +81,7 @@ public sealed class ConventionalRouteApi : IAsyncDisposable
             throw;
         }
 
-        return new ConventionalRouteApi(directory, app, violations);
+        return new ConventionalRouteApi(directory, app, violations, logs);
     }
 
     /// <summary>Makes the access that every endpoint of this API makes.</summary>
@@ -103,6 +111,9 @@ public sealed class HomeController(IAccessGuard guard) : ControllerBase
 
     [HttpGet]
     public string Secret() => ConventionalRouteApi.Touch(guard);
+
+    // No attribute like [HttpGet], so the action takes every HTTP method.
+    public string Any() => ConventionalRouteApi.Touch(guard);
 }
 
 /// <summary>Like <see cref="HomeController"/>, a second controller on the same conventional route.</summary>
