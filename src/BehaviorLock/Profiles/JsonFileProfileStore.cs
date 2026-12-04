@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -47,7 +46,9 @@ internal sealed class JsonFileProfileStore(IOptions<BehaviorLockOptions> options
     /// </summary>
     internal TimeSpan LockTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
-    public EndpointProfile Load() => ProfileFile.Read(Location) ?? new EndpointProfile();
+    /// <summary>Loads the profile file. A missing file gives an empty profile.</summary>
+    /// <exception cref="InvalidDataException">The file is not a profile. The message names the file.</exception>
+    public EndpointProfile Load() => ProfileFile.Read(Location, ProfileFileKind.Profile) ?? new EndpointProfile();
 
     public void Save(EndpointProfile profile)
     {
@@ -56,7 +57,7 @@ internal sealed class JsonFileProfileStore(IOptions<BehaviorLockOptions> options
 
         try
         {
-            ProfileFile.Update(location, LockTimeout, stored =>
+            ProfileFile.Update(location, ProfileFileKind.Profile, LockTimeout, stored =>
             {
                 stored.Merge(profile);
                 foreach (var database in profile.Databases)
@@ -67,12 +68,12 @@ internal sealed class JsonFileProfileStore(IOptions<BehaviorLockOptions> options
                 return stored;
             });
         }
-        catch (JsonException exception)
+        catch (InvalidDataException exception)
         {
             // The file on disk is not changed, so the entries of the other hosts stay.
             throw new InvalidDataException(
-                $"BehaviorLock did not save the recorded profile: the profile file '{location}' is not valid JSON. " +
-                "The file was not changed. Correct or delete the file, and record again.",
+                $"BehaviorLock did not save the recorded profile, and the file '{location}' was not changed. " +
+                exception.Message,
                 exception);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

@@ -21,23 +21,37 @@ internal sealed class EgressAllowlist
     /// </summary>
     public void AddProfile(string path)
     {
+        // The full path, so that the message names the file also when the tool ran in another directory.
+        var fullPath = Path.GetFullPath(path);
+
         Dictionary<string, string[]>? endpoints;
         try
         {
-            endpoints = JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path));
+            // ReadAllText takes out a byte order mark at the start of the file.
+            var text = File.ReadAllText(fullPath);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new ToolException($"The file '{fullPath}' is not a profile: the file is empty. {Advice}");
+            }
+
+            endpoints = JsonSerializer.Deserialize<Dictionary<string, string[]>>(text);
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
-            throw new ToolException($"Cannot read the file '{path}': {problem.Message}");
+            throw new ToolException($"Cannot read the file '{fullPath}': {problem.Message}");
         }
         catch (JsonException problem)
         {
-            throw new ToolException($"The file '{path}' is not a profile: {problem.Message}");
+            // The reader counts lines and positions from 0. People count from 1.
+            var place = problem.LineNumber is { } line
+                ? $" at line {line + 1}, position {(problem.BytePositionInLine ?? 0) + 1}"
+                : "";
+            throw new ToolException($"The file '{fullPath}' is not a profile{place}: {WithoutPlace(problem.Message)} {Advice}");
         }
 
         foreach (var (endpoint, accesses) in endpoints ?? [])
         {
-            // A key like "$database" describes the recording. It is not an endpoint.
+            // A key like "$format" or "$database" describes the file. It is not an endpoint.
             if (endpoint.StartsWith('$'))
             {
                 continue;
@@ -77,6 +91,20 @@ internal sealed class EgressAllowlist
                 "Use the form host:port, for example db.internal:5432 or [2001:db8::1]:6379.");
 
         Add(destination);
+    }
+
+    private const string Advice =
+        """A profile is a JSON object with a list of strings for each key, like { "GET /a": [ "http: GET https://host" ] }. """ +
+        "Correct the file, or record the profile again.";
+
+    /// <summary>
+    /// Takes the place out of a message of the JSON reader, because the tool gives it, counted from 1.
+    /// The result ends with a period.
+    /// </summary>
+    private static string WithoutPlace(string message)
+    {
+        var place = message.IndexOf(" LineNumber: ", StringComparison.Ordinal);
+        return (place < 0 ? message : message[..place]).TrimEnd('|', ' ', '.') + ".";
     }
 
     private SortedSet<string> Add(Destination destination)

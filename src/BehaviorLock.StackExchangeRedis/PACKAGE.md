@@ -2,7 +2,7 @@
 
 [BehaviorLock](https://github.com/valbarov/BehaviorLock) for
 [StackExchange.Redis](https://github.com/StackExchange/StackExchange.Redis). The guard records the Redis
-commands of each endpoint, and in production it blocks every other command before it is sent.
+commands of each endpoint, and in `Enforce` mode it blocks every other command before it is sent.
 
 ```
 dotnet add package BehaviorLock.StackExchangeRedis

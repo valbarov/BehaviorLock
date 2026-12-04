@@ -79,7 +79,7 @@ internal sealed class JsonFilePendingStore(IOptions<BehaviorLockOptions> options
 
     /// <summary>Reads the file without the lock. A reader never sees a half-written file; see <see cref="Update"/>.</summary>
     public EndpointProfile Load() =>
-        Location is null ? new EndpointProfile() : ProfileFile.Read(Location) ?? new EndpointProfile();
+        Location is null ? new EndpointProfile() : ProfileFile.Read(Location, ProfileFileKind.Pending) ?? new EndpointProfile();
 
     public void Update(Func<EndpointProfile, EndpointProfile?> change)
     {
@@ -87,7 +87,7 @@ internal sealed class JsonFilePendingStore(IOptions<BehaviorLockOptions> options
 
         if (Location is not null)
         {
-            ProfileFile.Update(Location, LockTimeout, change);
+            ProfileFile.Update(Location, ProfileFileKind.Pending, LockTimeout, change);
         }
     }
 }

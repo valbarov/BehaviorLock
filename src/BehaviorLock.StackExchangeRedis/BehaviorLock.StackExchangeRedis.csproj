@@ -13,7 +13,7 @@
     <Version>0.3.0</Version>
     <Authors>Vadim Albarov</Authors>
     <Copyright>Copyright 2026 Vadim Albarov</Copyright>
-    <Description>BehaviorLock for StackExchange.Redis. Records the Redis commands and key shapes of each endpoint and blocks everything else.</Description>
+    <Description>BehaviorLock for StackExchange.Redis. Records the Redis commands and key shapes of each endpoint, and in Enforce mode blocks the other Redis commands.</Description>
     <PackageTags>aspnetcore;security;redis;stackexchange-redis;allowlist;rasp</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/valbarov/BehaviorLock</PackageProjectUrl>

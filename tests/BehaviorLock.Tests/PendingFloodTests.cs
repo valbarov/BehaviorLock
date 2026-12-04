@@ -299,7 +299,7 @@ public sealed class PendingFloodTests : IDisposable
             }
             """);
 
-        var profile = ProfileFile.Read(PendingPath)!;
+        var profile = ProfileFile.Read(PendingPath, ProfileFileKind.Pending)!;
 
         Assert.Equal(KeyValuePair.Create("GET /a", 3L), Assert.Single(profile.DroppedAccesses));
         Assert.Equal(0, profile.EndpointCount);
@@ -386,8 +386,7 @@ public sealed class PendingFloodTests : IDisposable
     private static void Attack(PendingAccesses pending, int attempt) =>
         pending.Report(new GuardViolation(Attacked, ResourceAccess.Sql($"SELECT * FROM T{attempt}"), Blocked: true));
 
-    private Dictionary<string, string[]> ReadFile() =>
-        JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(PendingPath))!;
+    private Dictionary<string, string[]> ReadFile() => WrittenFile.Read(PendingPath);
 
     /// <summary>
     /// A store of an app, with the public types only. It keeps the dropped accesses next to the accesses, and

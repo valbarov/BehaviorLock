@@ -48,7 +48,7 @@ public sealed class QuickStartTests
         try
         {
             Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "SampleApi.csproj")), path);
-            Assert.True(ProfileFile.Read(path)?.ContainsEndpoint("GET /products/{id:int}"), path);
+            Assert.True(ProfileFile.Read(path, ProfileFileKind.Profile)?.ContainsEndpoint("GET /products/{id:int}"), path);
         }
         finally
         {

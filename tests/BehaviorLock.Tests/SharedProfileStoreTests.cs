@@ -236,6 +236,5 @@ public sealed class SharedProfileStoreTests : IDisposable
             LockTimeout = lockTimeout ?? TimeSpan.FromSeconds(30),
         };
 
-    private static Dictionary<string, string[]> ReadFile(string path) =>
-        JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path))!;
+    private static Dictionary<string, string[]> ReadFile(string path) => WrittenFile.Read(path);
 }

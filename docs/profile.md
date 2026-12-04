@@ -49,6 +49,73 @@ Each action then has its own entry, and what one action records does not allow a
 
 The key of an attribute route and of a minimal API has no such part.
 
+## Format of the profile file
+
+The file is a JSON object, and each key has a list of strings. The guard writes the key `$format` first,
+with the number of the format of the file:
+
+```json
+{
+  "$format": [
+    "2"
+  ],
+  "$database": [
+    "Microsoft.EntityFrameworkCore.Sqlite 11.0.0"
+  ],
+  "GET /products/{id}": [
+    "caller: anonymous",
+    "sql: SELECT * FROM Products WHERE Id = ?"
+  ]
+}
+```
+
+The number changes when the same code gives other entries, so that an old profile must be recorded again:
+
+| Format | Written by | What changed |
+|---|---|---|
+| 1 | Version 0.3.0 and older. The file has no `$format` key | |
+| 2 | The versions after 0.3.0 | `sql-batch:` entries for the statements of a command with several statements, `affected:` limits, new keys for the actions of a conventional MVC route, some new SQL shapes, and `$dropped` in the pending file. See the [changelog](../CHANGELOG.md) |
+
+When the app starts, the guard compares the format of the profile with its own:
+
+| Format of the profile | `Enforce` | `Audit`, `Off`, `Learn` |
+|---|---|---|
+| The same | The app starts | The app starts |
+| Older, or no `$format` key | The app starts and logs a warning: record the profile again | The same |
+| Newer | The app does not start. An older version cannot check a newer profile safely | The app starts and logs a warning |
+
+- A running app with a profile of a newer format does not change to `Enforce` mode.
+- A file without `$format` and without endpoints, like `{}`, is not compared. It has nothing that an older
+  version could have recorded in another way.
+- `Learn` mode writes the current format. It adds to the entries in the file, so delete an old file before the
+  recording. The CI check then shows the new `$format` line in the diff.
+- The keys that start with `$` (`$format`, `$database` and `$dropped`) are never endpoints. The tool
+  `behaviorlock egress` skips them.
+- The pending file has `$format` too, because the guard writes it. In the approved file the key is optional.
+  The guard reads the key of these two files, but it does not compare it.
+- The guard does not compare the format of a profile from a [store of your own](extension-points.md).
+- Version 0.3.0 reads `$format` as an endpoint that matches no request.
+
+The rules for the content:
+
+- An entry of an endpoint has the form `kind: key`, for example `sql: SELECT * FROM Products`. An entry of a
+  kind that this version does not know is kept. The guard never makes an access of that kind, so the entry
+  allows nothing, also in `Enforce` mode.
+- Each key is in the file once. Comments and a comma after the last item are not allowed.
+- The file is UTF-8. A byte order mark at the start is allowed.
+
+A file that breaks one of these rules stops the start of the app, in every mode. The guard never uses an empty
+profile in its place. The error names the full path of the file, the line and the position of the problem, and
+what to do:
+
+```
+BehaviorLock cannot read the profile file '/app/behavior.lock.json': line 12, position 5: each entry of 'GET /orders' must be a string, but entry 3 is a number. Correct the file, or delete it and record the profile again in Learn mode
+```
+
+The approved file has the same rules, and the same error stops the start. A pending file that cannot be read
+gives a warning at the start and an error when a write fails, with the same text. The guard keeps its accesses
+and does not overwrite the file.
+
 ## Check the profile in CI
 
 The diff of the profile is only worth a review when the committed profile is the one that the code gives.
@@ -109,7 +176,7 @@ Things to know:
     `behavior.lock.json.lock`. A host holds it while it reads and writes the profile. Add it to
     `.gitignore`. It is not part of the profile.
   - The file is replaced in one step, so a reader never gets a half-written file.
-  - When the file is not valid JSON at the end of the recording, or a host does not get the lock file within
+  - When the file cannot be read at the end of the recording, or a host does not get the lock file within
     30 seconds, the host does not save. The stop of the host fails with an error that names the file. The
     file is not changed.
   - A [store of your own](extension-points.md) decides how it saves. To give the same result, it must add
@@ -146,6 +213,16 @@ A missing or empty profile allows nothing, so the guard makes it visible at star
 | `Enforce` | The app does not start. The error names the full path of the profile |
 | `Audit` | The app starts and logs a warning. It does not start when an endpoint has its own mode `Enforce` |
 | `Learn`, `Off` | The app starts |
+
+Every mode logs the path of the profile and its number of endpoints at startup, for example
+`BehaviorLock mode is Off; the profile at /app/behavior.lock.json has 0 endpoints`. A profile file that is
+there but cannot be read is not the same as a missing one: it stops the start in every mode. See
+[Format of the profile file](#format-of-the-profile-file).
+
+Do not start an app in production in `Learn` mode. That mode allows every access and adds it to the profile, so
+the guard protects nothing, and the requests of an attacker become legal entries. In the `Production`
+environment the guard logs an error for it. Set `AllowLearnInProduction` to `false` to make such a start fail;
+see [Modes](modes.md#learn-mode-in-production).
 
 ### Record with the database of production
 

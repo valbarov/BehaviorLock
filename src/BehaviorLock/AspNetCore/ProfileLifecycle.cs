@@ -7,8 +7,9 @@ using Microsoft.Extensions.Options;
 namespace BehaviorLock;
 
 /// <summary>
-/// Logs the guard state on start. Stops the start when Enforce mode has no profile,
-/// or a profile that was recorded with another database provider.
+/// Logs the guard state on start. Stops the start when Enforce mode has no profile, a profile of a newer
+/// format, or a profile that was recorded with another database provider. Warns about a profile of an older
+/// format, and logs an error for Learn mode in production.
 /// Names the endpoints that the profile does not have, so that the gap is seen before the first 403.
 /// Saves the profile on shutdown in Learn mode.
 /// <para>
@@ -29,6 +30,7 @@ internal sealed class ProfileLifecycle(
     IServiceScopeFactory scopes,
     LiveSettings settings,
     IOptionsMonitor<BehaviorLockOptions> options,
+    IHostEnvironment environment,
     ILogger<ProfileLifecycle> logger) : IHostedLifecycleService
 {
     private readonly Lock _saveLock = new();
@@ -55,6 +57,7 @@ internal sealed class ProfileLifecycle(
     public Task StartAsync(CancellationToken cancellationToken)
     {
         var mode = settings.Mode;
+        CheckLearnInProduction(mode);
 
         // Off mode does not touch the database. The check is made when the mode changes.
         var problem = mode == GuardMode.Off ? null : Problem(mode);
@@ -65,6 +68,7 @@ internal sealed class ProfileLifecycle(
         }
 
         WarnAboutEmptyProfile(mode);
+        WarnAboutFormat(mode);
 
         logger.LogInformation(
             "BehaviorLock mode is {Mode}; the profile at {Location} has {Count} endpoints",
@@ -253,6 +257,71 @@ internal sealed class ProfileLifecycle(
             : null;
     }
 
+    /// <summary>
+    /// Learn mode allows every access and adds it to the profile. In production that is most often a wrong
+    /// configuration, and the requests of an attacker would become legal entries. A running app cannot change
+    /// to Learn mode, so a check at the start is enough.
+    /// </summary>
+    private void CheckLearnInProduction(GuardMode mode)
+    {
+        if (mode != GuardMode.Learn || !environment.IsProduction())
+        {
+            return;
+        }
+
+        if (!options.CurrentValue.AllowLearnInProduction)
+        {
+            throw new InvalidOperationException(
+                "BehaviorLock mode is Learn, but the environment is Production and AllowLearnInProduction is false. " +
+                "Learn mode allows every access. Set Mode to Audit or Enforce, and record the profile in tests.");
+        }
+
+        // An error and not a warning: the guard protects nothing now, like when it runs before routing.
+        logger.LogError(
+            "BehaviorLock mode is Learn in the Production environment. Learn mode allows every access and adds it to " +
+            "the profile at {Location}, so the guard protects nothing, and the requests of an attacker become legal " +
+            "entries. Set Mode to Audit or Enforce, and record the profile in tests. To stop such a start, set " +
+            "AllowLearnInProduction to false",
+            store.Location);
+    }
+
+    /// <summary>
+    /// Warns about a profile of an older format, in every mode. Warns about a profile of a newer format in the
+    /// modes that start with it: Enforce mode has stopped the start already.
+    /// </summary>
+    private void WarnAboutFormat(GuardMode mode)
+    {
+        if (profile.Format is not { } format || format == ProfileFile.CurrentFormat)
+        {
+            return;
+        }
+
+        if (format < ProfileFile.CurrentFormat)
+        {
+            logger.LogWarning(
+                "BehaviorLock: the profile at {Location} has the format {Format}, and this version writes the format " +
+                "{CurrentFormat}. Record the profile again: {Changes} With the old profile, Enforce mode can block legal " +
+                "requests. Delete the file before the recording, because Learn mode adds to the entries in the file. " +
+                "The changelog of BehaviorLock lists each change",
+                store.Location,
+                format,
+                ProfileFile.CurrentFormat,
+                ProfileFile.ChangesOfTheCurrentFormat);
+        }
+        else if (mode != GuardMode.Enforce)
+        {
+            logger.LogWarning(
+                "BehaviorLock mode is {Mode}, but {Problem} Enforce mode does not start with this profile",
+                mode,
+                NewerFormat(format));
+        }
+    }
+
+    private string NewerFormat(int format) =>
+        $"the profile at '{store.Location}' has the format {format}, and this version of BehaviorLock knows only the " +
+        $"formats up to {ProfileFile.CurrentFormat}. A newer version of BehaviorLock recorded it, and an older version " +
+        "cannot check it safely. Update BehaviorLock, or record the profile again with this version.";
+
     // A wrong database provider is already in the log, as an error of the database check.
     private void WarnAboutEmptyProfile(GuardMode mode)
     {
@@ -322,6 +391,11 @@ internal sealed class ProfileLifecycle(
         {
             return $"the profile at '{store.Location}' is missing or empty, so it allows no access. " +
                 "Record the profile in Learn mode and deploy the file with the app, or correct ProfilePath.";
+        }
+
+        if (profile.Format > ProfileFile.CurrentFormat)
+        {
+            return NewerFormat(profile.Format.Value);
         }
 
         return database is { Match: DatabaseMatch.OtherProvider }

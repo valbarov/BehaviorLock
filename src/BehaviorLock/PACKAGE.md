@@ -1,7 +1,9 @@
 # BehaviorLock
 
 Active security for ASP.NET Core APIs. BehaviorLock records what each endpoint does when it handles legal
-requests. In production it blocks every request that makes an endpoint do something else.
+requests. In `Enforce` mode it blocks a request that makes an endpoint run other SQL, call another host,
+serve another kind of caller, or go over a limit. It does not check file access or process start, and it
+sees only the database drivers and clients that it guards; see [Known limits](https://github.com/valbarov/BehaviorLock/blob/main/docs/known-limits.md).
 
 It does not look for known attack patterns. It only knows the legal behavior, so it also stops attacks and
 bugs that nobody has seen before, as long as they change what the endpoint touches, who calls it, or how

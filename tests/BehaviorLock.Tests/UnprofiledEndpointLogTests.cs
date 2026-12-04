@@ -151,7 +151,10 @@ public sealed class UnprofiledEndpointLogTests
     private static IEnumerable<string> CoverageWarnings(CollectingLogs logs) =>
         logs.Warnings.Where(warning => warning.Contains("of the endpoints of the app"));
 
-    /// <summary>A profile with these endpoints. None of them has an access.</summary>
+    /// <summary>A profile of the current format with these endpoints. None of them has an access.</summary>
     private static string Profile(IEnumerable<string> endpoints) =>
-        JsonSerializer.Serialize(endpoints.ToDictionary(endpoint => endpoint, _ => Array.Empty<string>()));
+        JsonSerializer.Serialize(endpoints
+            .ToDictionary(endpoint => endpoint, _ => Array.Empty<string>())
+            .Append(KeyValuePair.Create(ProfileFile.FormatKey, new[] { $"{ProfileFile.CurrentFormat}" }))
+            .ToDictionary());
 }

@@ -15,6 +15,23 @@ See [Mode per endpoint](#mode-per-endpoint).
 
 In `Enforce` mode an endpoint that has no profile and no approved accesses cannot touch anything.
 
+## Learn mode in production
+
+`Learn` mode is for tests. It allows every access and adds it to the profile. In production the guard then
+protects nothing, and the requests of an attacker become legal entries. Most often a wrong or copied
+configuration causes it.
+
+- When the app starts in `Learn` mode in the `Production` environment, the guard logs an error:
+  `BehaviorLock mode is Learn in the Production environment. ...`. It is an error and not a warning, because
+  the guard protects nothing. The app still starts, so an app that records in production on purpose keeps
+  working.
+- Set `AllowLearnInProduction` to `false` to make such a start fail. Put it in the configuration of
+  production, for example in `appsettings.Production.json`. It changes nothing in other environments.
+- A running app cannot change to `Learn` mode, so the check at the start is enough. A change to `Learn` is
+  refused and logged as an error; see [Change the mode while the app runs](#change-the-mode-while-the-app-runs).
+- The environment comes from `IHostEnvironment`, so from `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT`.
+  Without them, ASP.NET Core uses `Production`. `WebApplicationFactory` in tests uses `Development`.
+
 ## Change the mode while the app runs
 
 A false positive in `Enforce` mode blocks a legal request. You can stop the blocking without a new deploy:
