@@ -125,10 +125,44 @@ internal sealed class GuardMiddleware(
 
 internal static class EndpointKey
 {
+    // The route values that name the code behind an endpoint, in the order of the key.
+    private static readonly string[] CodeValues = ["area", "controller", "action", "page"];
+
     /// <summary>Returns for example <c>GET /products/{id}</c>, or null when no route matched.</summary>
     public static string? For(HttpContext http) =>
         http.GetEndpoint() is RouteEndpoint endpoint ? Create(http.Request.Method, endpoint) : null;
 
-    public static string Create(string method, RouteEndpoint endpoint) =>
-        $"{method.ToUpperInvariant()} {endpoint.RoutePattern.RawText}";
+    /// <summary>
+    /// Returns the method and the route pattern, for example <c>GET /products/{id}</c>.
+    /// <para>
+    /// A conventional route like <c>{controller=Home}/{action=Index}/{id?}</c> is the pattern of many actions.
+    /// So the key also names the values of the action that are route parameters in the pattern, for example
+    /// <c>GET {controller=Home}/{action=Index}/{id?} (controller: Home, action: Secret)</c>.
+    /// The pattern of an attribute route or a minimal API has no such parameters, so its key has no such part.
+    /// </para>
+    /// </summary>
+    public static string Create(string method, RouteEndpoint endpoint)
+    {
+        var pattern = endpoint.RoutePattern;
+        var key = $"{method.ToUpperInvariant()} {pattern.RawText}";
+        if (pattern.RequiredValues.Count == 0)
+        {
+            return key;
+        }
+
+        List<string>? values = null;
+        foreach (var name in CodeValues)
+        {
+            // Only a value that is a route parameter of the pattern is added. When the pattern has no such
+            // parameter, as with an attribute route, the pattern itself already belongs to this action only.
+            if (pattern.RequiredValues.TryGetValue(name, out var value)
+                && value is string { Length: > 0 } text
+                && pattern.GetParameter(name) is not null)
+            {
+                (values ??= []).Add($"{name}: {text}");
+            }
+        }
+
+        return values is null ? key : $"{key} ({string.Join(", ", values)})";
+    }
 }

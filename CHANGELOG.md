@@ -9,7 +9,20 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ## [Unreleased]
 
-No changes yet.
+### Fixed
+
+- **Each action of a conventional MVC route has its own profile entry.** With a route like
+  `{controller=Home}/{action=Index}/{id?}`, all actions share the same route pattern. Before, they all had one
+  key per HTTP method, so each action could do what any other action of the route recorded. The key now also
+  names the controller and the action, and the area or page when the pattern has them as route parameters,
+  for example `GET {controller=Home}/{action=Index}/{id?} (controller: Home, action: Secret)`. See
+  [The key of an endpoint](docs/profile.md#the-key-of-an-endpoint).
+
+### Changed
+
+- **A profile that was recorded with conventional MVC routes must be recorded again.** Its old keys match no
+  endpoint now, so `Enforce` mode blocks the accesses of these actions. An entry of such an action in the
+  approved file needs the new key too; change it by hand. The keys of attribute routes and minimal APIs do not change.
 
 ## [0.3.0] - 2026-11-29
 
