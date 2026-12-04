@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data;
+using System.Data.Common;
 
 namespace BehaviorLock;
 
@@ -8,10 +9,62 @@ namespace BehaviorLock;
 /// <param name="Rows">The <c>rows</c> limit of the command, without a real number.</param>
 internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess Rows)
 {
+    /// <summary>
+    /// The names that became <c>?</c> but are parameters only when the command has a parameter of that name.
+    /// See <see cref="DialectRules.NamesNeedParameters"/>. Empty for a normalizer of the app.
+    /// </summary>
+    public string[] ParameterNames { get; private init; } = [];
+
     public static CommandShapes Create(ISqlNormalizer normalizer, string sql, SqlDialect dialect)
     {
-        var statements = normalizer.Normalize(sql, dialect);
+        string[] names = [];
+        var statements = normalizer is SqlNormalizer scanner
+            ? scanner.Normalize(sql, dialect, out names)
+            : normalizer.Normalize(sql, dialect);
 
+        return FromStatements(statements) with { ParameterNames = names };
+    }
+
+    /// <summary>
+    /// Returns these shapes when each name in <see cref="ParameterNames"/> is a parameter of the command.
+    /// Otherwise the database does not read such a name as a parameter, and it can be code, so the
+    /// command is not normalized: its shape is the text as it is.
+    /// </summary>
+    public CommandShapes For(string sql, DbParameterCollection parameters)
+    {
+        foreach (var name in ParameterNames)
+        {
+            if (!HasParameter(parameters, name))
+            {
+                return FromStatements(SqlNormalizer.AsItIs(sql));
+            }
+        }
+
+        return this;
+    }
+
+    // The drivers find a parameter with or without its prefix, and Npgsql also without regard to case.
+    private static bool HasParameter(DbParameterCollection parameters, string name)
+    {
+        foreach (DbParameter parameter in parameters)
+        {
+            var parameterName = parameter.ParameterName.AsSpan();
+            if (parameterName.Length > 0 && parameterName[0] is '@' or ':')
+            {
+                parameterName = parameterName[1..];
+            }
+
+            if (parameterName.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static CommandShapes FromStatements(IReadOnlyList<string> statements)
+    {
         // One command has one reader, so the count belongs to all statements of the command together.
         // Equal statements, for example three INSERT statements, give the limit of that one shape,
         // so the number of statements is not part of the key.

@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace BehaviorLock.Tests;
 
 /// <summary>
@@ -9,9 +11,14 @@ public sealed class SqlDialectTests
     private const string TwoValues = "SELECT * FROM Users WHERE Name = '{0}' AND City = '{1}'";
     private const string OneValue = "SELECT * FROM Users WHERE Name = '{0}'";
 
+    // A number that the app puts into the text without quotes.
+    private const string Numeric = "SELECT * FROM Users WHERE Id = {0}";
+
     private readonly SqlNormalizer _normalizer = new();
 
     public static TheoryData<SqlDialect> BackslashDialects => [SqlDialect.MySql, SqlDialect.PostgreSql, SqlDialect.Unknown];
+
+    public static TheoryData<SqlDialect> AllDialects => [.. Enum.GetValues<SqlDialect>()];
 
     [Theory]
     [MemberData(nameof(BackslashDialects))]
@@ -191,6 +198,137 @@ public sealed class SqlDialectTests
     }
 
     [Theory]
+    [InlineData(SqlDialect.SqlServer, "$IDENTITY")]
+    [InlineData(SqlDialect.SqlServer, "$ROWGUID")]
+    [InlineData(SqlDialect.SqlServer, "$node_id")]
+    [InlineData(SqlDialect.Unknown, "$IDENTITY")]
+    [InlineData(SqlDialect.MySql, "$x")]
+    [InlineData(SqlDialect.PostgreSql, "$x")]
+    public void A_dollar_name_that_the_database_reads_as_a_column_changes_the_shape(SqlDialect dialect, string input)
+    {
+        // In SQL Server "Id = $IDENTITY" compares the column with itself, so it is true for each row.
+        var attack = string.Format(Numeric, input);
+
+        Assert.NotEqual(Shape(Numeric, dialect, 5), _normalizer.Normalize(attack, dialect));
+        Assert.Equal([attack], _normalizer.Normalize(attack, dialect));
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.SqlServer)]
+    [InlineData(SqlDialect.Unknown)]
+    public void Money_in_sql_server_is_a_value_and_not_a_parameter(SqlDialect dialect)
+    {
+        // A list of parameters becomes one placeholder. Money is a literal, so the added row must stay visible.
+        const string insert = "INSERT INTO Logins (UserId) VALUES ({0})";
+
+        var attack = _normalizer.Normalize(string.Format(insert, "$5), ($6"), dialect);
+
+        Assert.NotEqual(Shape(insert, dialect, 5), attack);
+        Assert.Equal(["INSERT INTO Logins (UserId) VALUES (?), (?)"], attack);
+        Assert.Equal(["SELECT * FROM T WHERE Id IN (?, ?)"], _normalizer.Normalize("SELECT * FROM T WHERE Id IN ($1, $2)", dialect));
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.SqlServer)]
+    [InlineData(SqlDialect.MySql)]
+    public void A_colon_name_is_no_parameter_where_the_drivers_do_not_use_it(SqlDialect dialect)
+    {
+        Assert.Equal(["SELECT * FROM T WHERE Id = :Id"], _normalizer.Normalize("SELECT * FROM T WHERE Id = :Id", dialect));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllDialects))]
+    public void A_dollar_inside_a_name_is_part_of_the_name(SqlDialect dialect)
+    {
+        Assert.Equal(["SELECT a$b, V$SESSION.x FROM T WHERE c = ?"], _normalizer.Normalize("SELECT a$b, V$SESSION.x FROM T WHERE c = 1", dialect));
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.SqlServer)]
+    [InlineData(SqlDialect.Standard)]
+    public void A_quote_inside_a_name_in_brackets_starts_no_string(SqlDialect dialect)
+    {
+        // Before, the scanner read "'s] FROM ..." as a string, so it hid everything after it, also an injection.
+        const string query = "SELECT Name AS [Customer's Name] FROM T WHERE Id = {0}";
+
+        var attack = _normalizer.Normalize(string.Format(query, "5 OR 1=1"), dialect);
+
+        Assert.NotEqual(Shape(query, dialect, 5), attack);
+        Assert.Equal(["SELECT Name AS [Customer's Name] FROM T WHERE Id = ? OR ?=?"], attack);
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.SqlServer)]
+    [InlineData(SqlDialect.Standard)]
+    public void A_name_in_brackets_is_kept_as_it_is(SqlDialect dialect)
+    {
+        Assert.Equal(
+            ["SELECT [Address 2], [it''s -- /* @x], [p].[Id] FROM [Order  Lines] AS [p] WHERE [p].[Id] = ?"],
+            _normalizer.Normalize("SELECT [Address 2], [it''s -- /* @x], [p].[Id] FROM [Order  Lines] AS [p] WHERE [p].[Id] = @p0", dialect));
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.SqlServer)]
+    [InlineData(SqlDialect.Standard)]
+    public void A_double_end_mark_in_brackets_is_not_normalized(SqlDialect dialect)
+    {
+        // SQL Server reads "a]'b" as one name. SQLite ends the name at the first ']' and starts a string.
+        const string sql = "SELECT [a]]' OR 1=1 --] FROM T WHERE Id = 5";
+
+        Assert.Equal([sql], _normalizer.Normalize(sql, dialect));
+    }
+
+    [Theory]
+    [InlineData("SELECT [it's] FROM T WHERE Id = 5")]
+    [InlineData("SELECT data['key'] FROM T WHERE Id = 5")]
+    [InlineData("SELECT [a -- b] FROM T WHERE Id = 5")]
+    public void An_unknown_database_keeps_brackets_that_databases_read_in_different_ways(string sql)
+    {
+        Assert.Equal([sql], _normalizer.Normalize(sql, SqlDialect.Unknown));
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.Unknown)]
+    [InlineData(SqlDialect.PostgreSql)]
+    [InlineData(SqlDialect.MySql)]
+    public void Brackets_without_quotes_are_read_as_usual_where_they_are_no_names(SqlDialect dialect)
+    {
+        Assert.Equal(["SELECT a[?] FROM T WHERE Id = ?"], _normalizer.Normalize("SELECT a[1] FROM T WHERE Id = 5", dialect));
+    }
+
+    [Fact]
+    public void A_name_in_brackets_is_read_by_sqlite_as_a_name()
+    {
+        // SQLite itself shows that the quote in the brackets starts no string: the injection runs.
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        Execute(connection, "CREATE TABLE T (Id INTEGER PRIMARY KEY, a$b INTEGER); INSERT INTO T VALUES (1, 10), (2, 20), (3, 30)");
+        const string query = "SELECT a$b AS [it's] FROM T WHERE Id = {0}";
+
+        Assert.Equal(1, Execute(connection, string.Format(query, "1")));
+        Assert.Equal(3, Execute(connection, string.Format(query, "1 OR 1=1")));
+
+        Assert.NotEqual(Shape(query, SqlDialect.Standard, "1"), Shape(query, SqlDialect.Standard, "1 OR 1=1"));
+    }
+
+    [Theory]
+    [InlineData(SqlDialect.SqlServer, "SELECT [p].[Id], [p].[Name] FROM [Products] AS [p] WHERE [p].[Id] = @__id_0 AND [p].[Price] > @p1", "SELECT [p].[Id], [p].[Name] FROM [Products] AS [p] WHERE [p].[Id] = ? AND [p].[Price] > ?")]
+    [InlineData(SqlDialect.SqlServer, "SELECT @@ROWCOUNT; SELECT * FROM T WHERE Id IN (@p0, @p1, @p2) AND Name = N'x'", "SELECT @@ROWCOUNT|SELECT * FROM T WHERE Id IN (?) AND Name = N?")]
+    [InlineData(SqlDialect.SqlServer, "DECLARE @inserted0 TABLE ([Id] int); INSERT INTO [T] ([A]) OUTPUT INSERTED.[Id] INTO @inserted0 VALUES (@p0)", "DECLARE ? TABLE ([Id] int)|INSERT INTO [T] ([A]) OUTPUT INSERTED.[Id] INTO ? VALUES (?)")]
+    [InlineData(SqlDialect.PostgreSql, "SELECT p.\"Id\" FROM \"Products\" AS p WHERE p.\"Id\" = @__id_0 AND p.\"Tags\" @> @tags", "SELECT p.\"Id\" FROM \"Products\" AS p WHERE p.\"Id\" = ? AND p.\"Tags\" @> ?")]
+    [InlineData(SqlDialect.PostgreSql, "SELECT * FROM T WHERE Id = ANY(@ids) AND a = $1 AND b = :name AND c::int = $2", "SELECT * FROM T WHERE Id = ANY(?) AND a = ? AND b = ? AND c::int = ?")]
+    [InlineData(SqlDialect.PostgreSql, "INSERT INTO t (a) VALUES ($1), ($2), ($3)", "INSERT INTO t (a) VALUES (?)")]
+    [InlineData(SqlDialect.MySql, "SELECT `p`.`Id` FROM `Products` AS `p` WHERE `p`.`Id` = @__id_0 AND @@session.sql_mode IS NOT NULL", "SELECT `p`.`Id` FROM `Products` AS `p` WHERE `p`.`Id` = ? AND @@session.sql_mode IS NOT NULL")]
+    [InlineData(SqlDialect.MySql, "INSERT INTO t (a, b) VALUES (@p0, @p1), (@p2, @p3)", "INSERT INTO t (a, b) VALUES (?)")]
+    [InlineData(SqlDialect.Standard, "SELECT \"p\".\"Id\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = @__id_0 AND a = $name AND b = :name AND c = $1", "SELECT \"p\".\"Id\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = ? AND a = ? AND b = ? AND c = ?")]
+    [InlineData(SqlDialect.Standard, "SELECT * FROM EMP WHERE ID = :1 AND NAME = :name", "SELECT * FROM EMP WHERE ID = ? AND NAME = ?")]
+    [InlineData(SqlDialect.Unknown, "SELECT * FROM T WHERE Id = @p0 AND Name = :name AND x IN (@a, @b)", "SELECT * FROM T WHERE Id = ? AND Name = ? AND x IN (?)")]
+    public void The_parameters_of_the_drivers_still_become_placeholders(SqlDialect dialect, string sql, string expected)
+    {
+        Assert.Equal(expected.Split('|'), _normalizer.Normalize(sql, dialect));
+    }
+
+    [Theory]
     [InlineData("Microsoft.EntityFrameworkCore.Sqlite 11.0.0", SqlDialect.Standard)]
     [InlineData("Oracle.EntityFrameworkCore", SqlDialect.Standard)]
     [InlineData("Microsoft.EntityFrameworkCore.SqlServer 11.0.0", SqlDialect.SqlServer)]
@@ -206,4 +344,19 @@ public sealed class SqlDialectTests
 
     private IReadOnlyList<string> Shape(string query, SqlDialect dialect, params object[] values) =>
         _normalizer.Normalize(string.Format(query, values), dialect);
+
+    // Returns the number of rows.
+    private static int Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = command.ExecuteReader();
+        var rows = 0;
+        while (reader.Read())
+        {
+            rows++;
+        }
+
+        return rows;
+    }
 }

@@ -37,7 +37,28 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
     private const char ParameterMark = '\u0001';
     private const string ParameterGroup = "(\u0001)";
 
-    public IReadOnlyList<string> Normalize(string sql, SqlDialect dialect = SqlDialect.Unknown)
+    public IReadOnlyList<string> Normalize(string sql, SqlDialect dialect = SqlDialect.Unknown) =>
+        Normalize(sql, dialect, names: null);
+
+    /// <summary>
+    /// Like <see cref="Normalize(string, SqlDialect)"/>, and also returns the names of the parameters that
+    /// are parameters only when the command has them. See <see cref="DialectRules.NamesNeedParameters"/>.
+    /// </summary>
+    public IReadOnlyList<string> Normalize(string sql, SqlDialect dialect, out string[] parameterNames)
+    {
+        var names = new List<string>();
+        var statements = Normalize(sql, dialect, names);
+        parameterNames = [.. names.Distinct(StringComparer.OrdinalIgnoreCase)];
+        return statements;
+    }
+
+    /// <summary>
+    /// The command without any change. It can only match a profile entry with the same text,
+    /// and the same text does the same thing, however the database reads it.
+    /// </summary>
+    internal static string[] AsItIs(string sql) => [sql.Replace(ParameterMark, '�').Trim()];
+
+    private static IReadOnlyList<string> Normalize(string sql, SqlDialect dialect, List<string>? names)
     {
         var rules = DialectRules.For(dialect);
 
@@ -45,6 +66,13 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
         if (sql.Contains(ParameterMark))
         {
             sql = sql.Replace(ParameterMark, '�');
+        }
+
+        // A command that is kept as it is has no parameters, so it needs no names.
+        string[] Raw()
+        {
+            names?.Clear();
+            return AsItIs(sql);
         }
 
         var statements = new List<string>();
@@ -76,7 +104,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                 // String literal.
                 if (!TryFindEndOfQuoted(sql, i, '\'', rules.BackslashEscapes, out var end))
                 {
-                    return AsItIs(sql);
+                    return Raw();
                 }
 
                 current.Append('?');
@@ -87,7 +115,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                 // Quoted identifier: keep as is. MySQL can read it as a string, so backslashes matter here too.
                 if (!TryFindEndOfQuoted(sql, i, '"', rules.BackslashEscapes, out var end))
                 {
-                    return AsItIs(sql);
+                    return Raw();
                 }
 
                 i = CopyUntil(sql, i, end, current);
@@ -96,6 +124,32 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
             {
                 // Quoted identifier of MySQL and SQLite: keep as is.
                 i = CopyUntil(sql, i, EndOfQuoted(sql, i, '`', backslashEscapes: false), current);
+            }
+            else if (c == '[' && rules.BracketNames != Reads.No)
+            {
+                // A name in SQL Server and SQLite: keep as is. A quote or "--" inside it is part of the name.
+                // SQL Server reads "]]" as a ']' inside the name, and SQLite ends the name there.
+                var end = EndOfQuoted(sql, i, ']', backslashEscapes: false);
+                var firstClose = sql.IndexOf(']', i + 1);
+                if (rules.BracketNames == Reads.Yes && end != (firstClose < 0 ? sql.Length : firstClose + 1))
+                {
+                    return Raw();
+                }
+
+                if (rules.BracketNames == Reads.Yes)
+                {
+                    i = CopyUntil(sql, i, end, current);
+                }
+                else if (ChangesReading(sql, i, end))
+                {
+                    // In other databases '[' is a normal character, and the text in it is read as usual.
+                    return Raw();
+                }
+                else
+                {
+                    current.Append(c);
+                    i++;
+                }
             }
             else if (c == '-' && next == '-')
             {
@@ -106,7 +160,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                 // A comment in MySQL, an operator or a part of a name in other databases.
                 if (rules.HashComments == Reads.Unsure)
                 {
-                    return AsItIs(sql);
+                    return Raw();
                 }
 
                 i = CopyUntil(sql, i, EndOfLine(sql, i), current);
@@ -117,7 +171,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                 var nested = EndOfComment(sql, i, nested: true);
                 if (rules.NestedComments == Reads.Unsure && plain != nested)
                 {
-                    return AsItIs(sql);
+                    return Raw();
                 }
 
                 i = CopyUntil(sql, i, rules.NestedComments == Reads.Yes ? nested : plain, current);
@@ -127,7 +181,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                 // $$...$$ or $tag$...$tag$ is a string literal in PostgreSQL.
                 if (rules.DollarQuotes == Reads.Unsure)
                 {
-                    return AsItIs(sql);
+                    return Raw();
                 }
 
                 var close = sql.IndexOf(sql.Substring(i, length), i + length, StringComparison.Ordinal);
@@ -140,23 +194,35 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                 i = EndOfNumber(sql, i);
                 current.Append('?');
             }
-            else if (c is '@' or ':' or '$' && IsNameChar(next) && previous is not ('@' or ':'))
+            else if (rules.ParameterPrefixes.Contains(c) && IsNameChar(next) && previous is not ('@' or ':'))
             {
-                // Parameter: @name, :name, $1. Not @@variable and not a ::cast.
-                i++;
-                while (i < sql.Length && IsNameChar(sql[i]))
+                // Parameter: @name, and :name or $name where the drivers use them. Not @@variable and not a ::cast.
+                // Npgsql also reads a '.' as part of the name, so @p.x is not the parameter p.
+                var start = ++i;
+                while (i < sql.Length && (IsNameChar(sql[i]) || (sql[i] == '.' && rules.NamesNeedParameters)))
                 {
                     i++;
                 }
 
+                if (rules.NamesNeedParameters && c != '$')
+                {
+                    names?.Add(sql[start..i]);
+                }
+
                 current.Append(ParameterMark);
+            }
+            else if (c == '$' && char.IsAsciiDigit(next) && rules.DollarDigits != DollarDigits.Name)
+            {
+                // $1: a parameter in PostgreSQL, money in SQL Server. Only the digits are part of it.
+                i = SkipDigits(sql, i + 1);
+                current.Append(rules.DollarDigits == DollarDigits.Parameter ? ParameterMark : '?');
             }
             else if (char.IsLetter(c) || c == '_')
             {
                 // Keyword or identifier. Digits inside it are kept, for example the alias "t0".
-                // PostgreSQL also allows '$' inside a name, and there it does not start a dollar quote.
+                // All these databases allow '$' inside a name, and there it starts no dollar quote and no parameter.
                 var end = i;
-                while (end < sql.Length && (IsNameChar(sql[end]) || (sql[end] == '$' && rules.DollarQuotes == Reads.Yes)))
+                while (end < sql.Length && (IsNameChar(sql[end]) || sql[end] == '$'))
                 {
                     end++;
                 }
@@ -177,10 +243,14 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
     private static bool IsNameChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
     /// <summary>
-    /// The command without any change. It can only match a profile entry with the same text,
-    /// and the same text does the same thing, however the database reads it.
+    /// Whether the text from <c>[</c> to <paramref name="end"/> is read in another way when it is a name.
+    /// That is so when it contains a quote or the start of a comment.
     /// </summary>
-    private static string[] AsItIs(string sql) => [sql.Trim()];
+    private static bool ChangesReading(string sql, int start, int end)
+    {
+        var text = sql.AsSpan(start, end - start);
+        return text.IndexOfAny("'\"`") >= 0 || text.Contains("--", StringComparison.Ordinal) || text.Contains("/*", StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// Finds the index after the closing quote. Returns false when the database could read the text in

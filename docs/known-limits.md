@@ -58,9 +58,22 @@ Back to the [overview](../README.md#documentation).
 - **The SQL normalizer is a small scanner, not a parser.** It has rules for SQLite, SQL Server, PostgreSQL and
   MySQL; see [SQL dialects](checks.md#sql-dialects). The rules for MySQL 8.4 and PostgreSQL 17 were compared with real
   servers, with random commands. The rules for SQL Server come from its documentation and are tested with
-  SQL text only. A random test finds many errors, but it does not prove that there are none.
+  SQL text only. A random test finds many errors, but it does not prove that there are none. The rules for
+  parameters, `$` and names in brackets come from the documentation of the databases and from Npgsql 10.
+  They were tested with SQLite, but not yet with real SQL Server, PostgreSQL or MySQL servers.
 - **MySQL text in double quotes is never normalized.** MySQL reads `"..."` as a string or as a name, and that
   depends on a setting. The guard keeps it as it is, so each value gives its own shape. Use single quotes.
+- **An injection can name a parameter of the command.** `@p0` or `$1` becomes `?` also when an attacker wrote
+  it, if the command has that parameter. The value comes from the app, but it can be the value of another
+  place. In SQL Server and MySQL, `@x` becomes `?` also without such a parameter: there it is a variable,
+  so a value and not code. See [SQL dialects](checks.md#sql-dialects).
+- **The check of `@name` against the parameters needs the normalizer of the package.** An `ISqlNormalizer` of
+  your own does not get it. With PostgreSQL or a database that is not known, a command in which such a name
+  is not a parameter is kept as it is. This also happens for an array slice like `a[1:n]` in PostgreSQL. For
+  a database that is not known, it also happens for a variable that a batch declares, or for an Oracle
+  driver that binds by position: give the dialect yourself.
+- **A `?` in the text stays `?`.** In PostgreSQL `?`, `?|` and `?&` are JSON operators, and in the shape they
+  look like a placeholder. One `?` alone in the place of a value is not valid SQL there.
 - **A command that is not normalized contains its values.** They can appear in the log and in the pending file.
 - **Each length of a list with literals is its own shape.** Use parameters for lists.
 - **The database check compares the provider and its version only.** It does not see the version of the

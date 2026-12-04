@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Microsoft.Extensions.Options;
 
 namespace BehaviorLock;
@@ -31,8 +32,9 @@ internal sealed class SqlCommandGuard(
     /// <summary>
     /// Checks each statement of a command text. Call it before the command runs.
     /// Throws <see cref="GuardViolationException"/> when a statement must be blocked.
+    /// The parameters of the command say which names in the text are parameters; see <see cref="CommandShapes.For"/>.
     /// </summary>
-    public CommandShapes Check(string sql, SqlDialect dialect)
+    public CommandShapes Check(string sql, SqlDialect dialect, DbParameterCollection parameters)
     {
         var known = _cache.TryGet(sql, dialect, out var shapes);
         if (!known)
@@ -40,7 +42,10 @@ internal sealed class SqlCommandGuard(
             shapes = CommandShapes.Create(normalizer, sql, dialect);
         }
 
-        foreach (var statement in shapes.Statements)
+        // The cache keeps the shapes of the text. The parameters can differ for each command, so they are
+        // compared each time.
+        var checkedShapes = shapes.For(sql, parameters);
+        foreach (var statement in checkedShapes.Statements)
         {
             guard.Check(statement);
         }
@@ -52,7 +57,7 @@ internal sealed class SqlCommandGuard(
             _cache.Add(sql, dialect, shapes);
         }
 
-        return shapes;
+        return checkedShapes;
     }
 
     /// <summary>
@@ -67,8 +72,9 @@ internal sealed class SqlCommandGuard(
     }
 
     /// <summary>The shapes of a command text, from the cache when the text passed before.</summary>
-    public CommandShapes ShapesOf(string sql, SqlDialect dialect) =>
-        _cache.TryGet(sql, dialect, out var shapes) ? shapes : CommandShapes.Create(normalizer, sql, dialect);
+    public CommandShapes ShapesOf(string sql, SqlDialect dialect, DbParameterCollection parameters) =>
+        (_cache.TryGet(sql, dialect, out var shapes) ? shapes : CommandShapes.Create(normalizer, sql, dialect))
+            .For(sql, parameters);
 
     /// <summary>Checks the number of rows that the app read from a command.</summary>
     public void CheckRows(CommandShapes shapes, long count) => guard.Check(shapes.Rows with { UpTo = count });
