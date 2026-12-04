@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -51,9 +50,6 @@ public interface IPendingStore
 /// </summary>
 internal sealed class JsonFilePendingStore(IOptions<BehaviorLockOptions> options, IHostEnvironment environment) : IPendingStore
 {
-    /// <summary>How often the move over the pending file is tried while a reader has that file open.</summary>
-    private const int ReplaceAttempts = 20;
-
     /// <summary>
     /// The full path of the pending file, with the values in place of the placeholders.
     /// Null when no pending file is written.
@@ -84,96 +80,9 @@ internal sealed class JsonFilePendingStore(IOptions<BehaviorLockOptions> options
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        if (Location is null)
+        if (Location is not null)
         {
-            return;
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(Location)!);
-
-        using var held = HoldLock(Location + ".lock");
-
-        var stored = ProfileFile.Read(Location) ?? new EndpointProfile();
-        if (change(stored) is { } next)
-        {
-            Replace(Location, next);
-        }
-    }
-
-    /// <summary>
-    /// Opens the lock file for this instance alone. The operating system gives the file back when the
-    /// stream closes, also when the process dies. So a lock never stays behind, and the file is never deleted:
-    /// a delete would let two instances hold two files with the same name.
-    /// </summary>
-    private FileStream HoldLock(string path)
-    {
-        var waited = Stopwatch.StartNew();
-
-        while (true)
-        {
-            try
-            {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 1);
-            }
-            catch (IOException exception)
-            {
-                if (waited.Elapsed >= LockTimeout)
-                {
-                    throw new IOException(
-                        $"The lock file '{path}' could not be opened within {LockTimeout.TotalSeconds:0.#} seconds. " +
-                        "Most often another instance holds it.",
-                        exception);
-                }
-            }
-
-            // Each instance waits another time, so that two of them do not try again in the same moment.
-            Thread.Sleep(Random.Shared.Next(10, 40));
-        }
-    }
-
-    /// <summary>
-    /// Writes the new content to a file of its own and moves it over the pending file. So a person or
-    /// another instance that reads the pending file gets the old content or the new one, and never a part.
-    /// </summary>
-    private static void Replace(string path, EndpointProfile profile)
-    {
-        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-
-        try
-        {
-            ProfileFile.Write(temporary, profile);
-
-            for (var attempt = 1; ; attempt++)
-            {
-                try
-                {
-                    File.Move(temporary, path, overwrite: true);
-                    return;
-                }
-                catch (Exception exception) when (
-                    exception is IOException or UnauthorizedAccessException && attempt < ReplaceAttempts)
-                {
-                    // On Windows the move fails while a reader has the pending file open. A read is short.
-                    Thread.Sleep(50);
-                }
-            }
-        }
-        catch
-        {
-            TryDelete(temporary);
-            throw;
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The first error says more, and it is the one that is thrown.
+            ProfileFile.Update(Location, LockTimeout, change);
         }
     }
 }

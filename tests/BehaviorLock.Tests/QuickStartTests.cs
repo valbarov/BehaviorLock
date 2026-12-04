@@ -52,7 +52,9 @@ public sealed class QuickStartTests
         }
         finally
         {
+            // The save also leaves its lock file next to the profile.
             File.Delete(path);
+            File.Delete(path + ".lock");
         }
     }
 }

@@ -121,6 +121,8 @@ internal sealed class ProfileLifecycle(
         {
             // A host can run StopAsync twice in parallel (WebApplicationFactory does). Save once,
             // and let the second call wait, so that the file is complete when any of the calls returns.
+            // The file store adds the recording to what the file has now, so other hosts that record at the
+            // same time lose nothing. When the save fails, the exception names the file and the host stop fails.
             lock (_saveLock)
             {
                 if (!_saved)

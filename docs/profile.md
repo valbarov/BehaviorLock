@@ -8,7 +8,8 @@ The profile comes from your integration tests, not from manual use. The test pro
 
 - [`LegalRequests`](../tests/BehaviorLock.Tests/LegalRequests.cs) lists one legal request per legal path.
 - [`ProfileFixture`](../tests/BehaviorLock.Tests/ProfileFixture.cs) deletes the old profile, replays the legal
-  requests in `Learn` mode and saves the new profile. This happens on every test run.
+  requests in `Learn` mode and saves the new profile. This happens on every test run. One host is enough,
+  but several hosts can also record at the same time; see [Check the profile in CI](#check-the-profile-in-ci).
 - The same requests must then pass in `Enforce` mode.
 - `EndpointCoverage.FindUnprofiled` returns the endpoints that have no profile, so a test can fail the build.
 
@@ -96,6 +97,23 @@ Things to know:
   delete the file before the recording, as
   [`ProfileFixture`](../tests/BehaviorLock.Tests/ProfileFixture.cs) does. Else an access that the code
   no longer makes stays in the profile, and the check cannot see it.
+- **Several hosts can record at the same time.** For example, xUnit runs test classes in parallel, and each
+  class can have its own `WebApplicationFactory` in `Learn` mode. Each host adds its entries to the file as it
+  is when the host stops. Of two limits for the same thing, the higher one stays. So the file is the same as
+  if one host had sent all the requests, and the order in which the hosts stop does not change it. This also
+  works for several test processes on one machine.
+  - Delete the old file once, before the first host starts, for example in a CI step before `dotnet test`.
+    Do not delete it in a fixture of each test class: a host that deletes the file when another host has
+    already saved removes the entries of that host.
+  - Next to the profile there is an empty file with `.lock` at the end of its name, for example
+    `behavior.lock.json.lock`. A host holds it while it reads and writes the profile. Add it to
+    `.gitignore`. It is not part of the profile.
+  - The file is replaced in one step, so a reader never gets a half-written file.
+  - When the file is not valid JSON at the end of the recording, or a host does not get the lock file within
+    30 seconds, the host does not save. The stop of the host fails with an error that names the file. The
+    file is not changed.
+  - A [store of your own](extension-points.md) decides how it saves. To give the same result, it must add
+    the profile to what it has, and keep the higher limit.
 - **Tell git that the profile is text.** The guard writes the file with the line ends of the system. Add
   the line `behavior.lock.json text` to `.gitattributes`, or use `* text=auto`. Without it, a profile that
   was committed on Windows is another file for git than the same profile from a Linux build.
