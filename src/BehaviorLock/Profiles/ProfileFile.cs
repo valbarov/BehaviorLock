@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Hosting;
 
 namespace BehaviorLock;
@@ -9,11 +11,19 @@ namespace BehaviorLock;
 /// Reads and writes the JSON form of a profile: endpoint key → sorted list of accesses.
 /// The recorded profile, the approved file and the pending file all use this form.
 /// The recorded profile also has the key <c>$database</c> with the databases it was recorded with.
+/// The pending file can have the key <c>$dropped</c> with the accesses that it did not keep; see
+/// <see cref="EndpointProfile.DroppedAccesses"/>. A file without these keys is read as before.
 /// </summary>
-internal static class ProfileFile
+internal static partial class ProfileFile
 {
     /// <summary>No endpoint key can be equal to this key, because an endpoint key starts with an HTTP method.</summary>
     private const string DatabaseKey = "$database";
+
+    /// <summary>
+    /// The numbers of <see cref="EndpointProfile.DroppedAccesses"/>, one line per endpoint, for example
+    /// <c>GET /products: 9950 accesses</c>. A list of strings, so that every file stays a map of string lists.
+    /// </summary>
+    internal const string DroppedKey = "$dropped";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -49,10 +59,23 @@ internal static class ProfileFile
             var endpoints = JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path), JsonOptions) ?? [];
             endpoints.Remove(DatabaseKey, out var databases);
 
+            // The key is taken out of every file, so that it never counts as an endpoint. This also covers a
+            // pending file that a person copies to the approved file.
+            endpoints.Remove(DroppedKey, out var dropped);
+
             var profile = new EndpointProfile(endpoints);
             foreach (var database in databases ?? [])
             {
                 profile.AddDatabase(database);
+            }
+
+            foreach (string? line in dropped ?? [])
+            {
+                // A line that a person changed and that has no number is left out.
+                if (TryReadDropped(line, out var endpoint, out var count))
+                {
+                    profile.AddDroppedAccesses(endpoint, count);
+                }
             }
 
             return profile;
@@ -65,6 +88,12 @@ internal static class ProfileFile
         if (profile.Databases.Count > 0)
         {
             content[DatabaseKey] = [.. profile.Databases];
+        }
+
+        var dropped = profile.DroppedAccesses;
+        if (dropped.Count > 0)
+        {
+            content[DroppedKey] = dropped.Select(pair => FormatDropped(pair.Key, pair.Value)).ToArray();
         }
 
         var json = JsonSerializer.Serialize(content, JsonOptions) + Environment.NewLine;
@@ -162,6 +191,31 @@ internal static class ProfileFile
             throw;
         }
     }
+
+    /// <summary>Returns one line of <see cref="DroppedKey"/>, for example <c>GET /products: 9950 accesses</c>.</summary>
+    internal static string FormatDropped(string endpoint, long count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{endpoint}: {count} {(count == 1 ? "access" : "accesses")}");
+
+    /// <summary>Reads one line of <see cref="DroppedKey"/>. The endpoint is all text before the last number.</summary>
+    internal static bool TryReadDropped(string? line, out string endpoint, out long count)
+    {
+        endpoint = "";
+        count = 0;
+
+        if (line is null || DroppedLine().Match(line) is not { Success: true } match
+            || !long.TryParse(match.Groups["count"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out count))
+        {
+            return false;
+        }
+
+        endpoint = match.Groups["endpoint"].Value;
+        return true;
+    }
+
+    // "GET /products: 9950 accesses" gives the endpoint "GET /products" and the number 9950.
+    // An endpoint key can have ": " in it, for example "(controller: Home, action: Secret)".
+    [GeneratedRegex(@"\A(?<endpoint>.+): (?<count>[0-9]+) access(es)?\z")]
+    private static partial Regex DroppedLine();
 
     private static void TryDelete(string path)
     {

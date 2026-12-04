@@ -55,6 +55,11 @@ public static class BehaviorLockExtensions
             options.Configure(configure);
         }
 
+        // A wrong limit of the pending file stops the start of the app, and not the first request.
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<BehaviorLockOptions>, BehaviorLockOptionsValidator>());
+        options.ValidateOnStart();
+
         services.TryAddSingleton(provider =>
         {
             var start = provider.GetRequiredService<IOptions<BehaviorLockOptions>>().Value;

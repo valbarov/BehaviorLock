@@ -60,6 +60,10 @@ Back to the [overview](../README.md#documentation).
   a database or a cache. The shared file was tested with several processes on one machine, not on a
   network share.
 - **No tool copies entries from the pending file to the approved file.** This step is done by hand.
+- **The limit of an endpoint in the pending file counts per endpoint key.** An endpoint that takes every
+  HTTP method, for example one from `app.Map`, gets the key of the method of each request. A client that
+  sends many made-up methods gets one limit per method. `PendingLimit` still holds for the whole file, and
+  `$dropped` shows each such key. See [Accesses that the file did not keep](profile.md#accesses-that-the-file-did-not-keep).
 - **The guard runs inside the app process.** An attacker with full code execution can turn it off.
 - **The network can block what the guard cannot see.** The tool `behaviorlock egress` turns the outbound hosts
   of the profile into an allowlist for the network. It covers raw sockets, native code and code execution,

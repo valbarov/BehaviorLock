@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace BehaviorLock;
 
 /// <summary>What the guard does with an access that is not in the profile.</summary>
@@ -58,9 +60,33 @@ public sealed class BehaviorLockOptions
     /// <summary>
     /// The largest number of accesses in the pending file, of all instances together. Each attack attempt
     /// can give a new access, so the file must not grow without end. Further accesses are still reported,
-    /// but not written.
+    /// but not written. They are counted in the file; see <see cref="PendingLimitPerEndpoint"/>.
+    /// Must be 1 or more.
     /// </summary>
     public int PendingLimit { get; set; } = 1000;
+
+    /// <summary>
+    /// The largest number of accesses of one endpoint in the pending file, of all instances together.
+    /// So an attack on one endpoint cannot fill the whole file, and the gaps of the other endpoints are still
+    /// written. Null means 50, or <see cref="PendingLimit"/> when that is smaller. A value must be from 1 to
+    /// <see cref="PendingLimit"/>.
+    /// <para>
+    /// With the defaults, at least 20 endpoints fit in the file. The real gaps of one endpoint are most often
+    /// a few accesses, one for each legal path that the tests miss.
+    /// </para>
+    /// <para>
+    /// The guard counts the accesses that it does not write, per endpoint, in the key <c>$dropped</c> of the
+    /// pending file. It logs a warning once for each endpoint that reaches the limit.
+    /// </para>
+    /// </summary>
+    public int? PendingLimitPerEndpoint { get; set; }
+
+    /// <summary>The default of <see cref="PendingLimitPerEndpoint"/>.</summary>
+    internal const int DefaultPendingLimitPerEndpoint = 50;
+
+    /// <summary>The value of <see cref="PendingLimitPerEndpoint"/> that applies, also when it is not set.</summary>
+    internal int PendingLimitPerEndpointOrDefault =>
+        PendingLimitPerEndpoint ?? Math.Min(DefaultPendingLimitPerEndpoint, PendingLimit);
 
     /// <summary>
     /// Path of the approved file, or null to use none. It lists accesses that a person reviewed and accepted.
@@ -118,4 +144,28 @@ public sealed class BehaviorLockOptions
     /// every command is normalized again.
     /// </summary>
     public int SqlShapeCacheSize { get; set; } = 1000;
+}
+
+/// <summary>Stops the start of the app when the limits of the pending file make no sense.</summary>
+internal sealed class BehaviorLockOptionsValidator : IValidateOptions<BehaviorLockOptions>
+{
+    public ValidateOptionsResult Validate(string? name, BehaviorLockOptions options)
+    {
+        var failures = new List<string>();
+
+        if (options.PendingLimit < 1)
+        {
+            failures.Add($"BehaviorLock: PendingLimit must be 1 or more, but it is {options.PendingLimit}.");
+        }
+
+        if (options.PendingLimitPerEndpoint is { } perEndpoint
+            && (perEndpoint < 1 || perEndpoint > options.PendingLimit))
+        {
+            failures.Add(
+                $"BehaviorLock: PendingLimitPerEndpoint must be from 1 to PendingLimit ({options.PendingLimit}), " +
+                $"but it is {perEndpoint}.");
+        }
+
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
 }

@@ -102,7 +102,10 @@ public sealed class ViolationMetricsTests
 
             _listener.InstrumentPublished = (instrument, listener) =>
             {
-                if (instrument.Meter.Name == "BehaviorLock" && ReferenceEquals(instrument.Meter.Scope, meters))
+                // The meter also has the counter of the pending file. It is not a violation.
+                if (instrument.Meter.Name == "BehaviorLock"
+                    && instrument.Name == "behaviorlock.violations"
+                    && ReferenceEquals(instrument.Meter.Scope, meters))
                 {
                     Instruments.Enqueue(instrument);
                     listener.EnableMeasurementEvents(instrument);

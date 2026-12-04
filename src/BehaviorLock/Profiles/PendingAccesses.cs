@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,15 +16,33 @@ namespace BehaviorLock;
 /// only its new accesses to what the store has in that moment. An entry that a person or another instance
 /// took out of the store is then not put back.
 /// </para>
+/// <para>
+/// Each attack attempt can give a new access. So the store keeps at most
+/// <see cref="BehaviorLockOptions.PendingLimit"/> accesses, and at most
+/// <see cref="BehaviorLockOptions.PendingLimitPerEndpoint"/> of one endpoint. An attack on one endpoint then
+/// cannot push out the gaps of the other endpoints. An access over a limit is not kept, only counted per
+/// endpoint in <see cref="EndpointProfile.DroppedAccesses"/>. No entry ever pushes out another one, so an
+/// attacker cannot remove the entries that are there.
+/// </para>
 /// </summary>
 internal sealed class PendingAccesses(
     IOptions<BehaviorLockOptions> options,
     IPendingStore store,
     EndpointProfile profile,
-    ILogger<PendingAccesses> logger) : BackgroundService, IViolationSink
+    ILogger<PendingAccesses> logger,
+    IMeterFactory? meters = null) : BackgroundService, IViolationSink
 {
     /// <summary>The store is updated at most once per interval, and once more when the host stops.</summary>
     private static readonly TimeSpan WriteInterval = TimeSpan.FromSeconds(10);
+
+    private readonly int _limit = options.Value.PendingLimit;
+    private readonly int _limitPerEndpoint = options.Value.PendingLimitPerEndpointOrDefault;
+
+    // The factory owns the meter and disposes it with the services of the app. Without a store, nothing is dropped.
+    private readonly Counter<long>? _droppedCounter = store.Location is null ? null : meters?.Create(ViolationMetrics.MeterName).CreateCounter<long>(
+        ViolationMetrics.DroppedCounterName,
+        unit: "{access}",
+        description: "Accesses that are not in the profile and that the pending store did not keep, because of a limit.");
 
     // Guards the fields below. A request holds it for a moment only: no work on the store is done inside.
     private readonly Lock _lock = new();
@@ -30,11 +51,18 @@ internal sealed class PendingAccesses(
     private readonly Lock _storeLock = new();
 
     // What the store had at the last update, and what this instance has collected since.
-    // An access in it is not collected again, and its size is compared with the limit.
+    // An access in it is not collected again, and its size is compared with the limits.
     private EndpointProfile _known = new();
 
     // The accesses that this instance has collected and not stored yet.
     private EndpointProfile _unsaved = new();
+
+    // Per endpoint, the accesses that this instance did not collect because of a limit, since the last update.
+    // At most _limit endpoints: an endpoint key can have a method that the client chose.
+    private Dictionary<string, long> _dropped = new(StringComparer.Ordinal);
+
+    // The endpoints whose limit was logged. Each is logged once. At most _limit endpoints, as above.
+    private readonly HashSet<string> _fullEndpoints = new(StringComparer.Ordinal);
 
     // True when the store has entries that the profile allows now. The next update takes them out.
     private bool _cleanUp;
@@ -51,31 +79,65 @@ internal sealed class PendingAccesses(
             return;
         }
 
+        var endpoint = violation.Endpoint;
+        var access = violation.Access;
+        bool endpointFull;
+
         lock (_lock)
         {
-            if (_known.IsAllowed(violation.Endpoint, violation.Access))
+            if (_known.IsAllowed(endpoint, access))
             {
                 return;
             }
 
-            if (_known.AccessCount >= options.Value.PendingLimit)
+            // A higher number for a limit that is known already takes no new place. So it is always kept.
+            if (access.UpTo is not null && _known.LimitOf(endpoint, access) is not null)
             {
-                if (!_limitReported)
-                {
-                    _limitReported = true;
-                    logger.LogWarning(
-                        "The BehaviorLock pending file {Location} is full ({Limit} accesses). " +
-                        "New accesses are not written. Review the file and remove its entries",
-                        Location,
-                        options.Value.PendingLimit);
-                }
-
+                _known.Allow(endpoint, access);
+                _unsaved.Allow(endpoint, access);
                 return;
             }
 
-            _known.Allow(violation.Endpoint, violation.Access);
-            _unsaved.Allow(violation.Endpoint, violation.Access);
+            // The check of the endpoint is the cheap one. It comes first, because an attack hits it most.
+            // The whole store is counted only as long as its warning was not logged.
+            endpointFull = _known.AccessCountOf(endpoint) >= _limitPerEndpoint;
+            var storeFull = (!endpointFull || !_limitReported) && _known.AccessCount >= _limit;
+
+            if (!endpointFull && !storeFull)
+            {
+                _known.Allow(endpoint, access);
+                _unsaved.Allow(endpoint, access);
+                return;
+            }
+
+            if (_dropped.TryGetValue(endpoint, out var count) || _dropped.Count < _limit)
+            {
+                _dropped[endpoint] = count + 1;
+            }
+
+            if (endpointFull && _fullEndpoints.Count < _limit && _fullEndpoints.Add(endpoint))
+            {
+                logger.LogWarning(
+                    "The endpoint '{Endpoint}' has reached its limit of {Limit} accesses in the BehaviorLock pending file {Location}. " +
+                    "New accesses of this endpoint are not written, only counted in $dropped. " +
+                    "Many new accesses of one endpoint are often an attack. Review the file and remove its entries",
+                    endpoint,
+                    _limitPerEndpoint,
+                    Location);
+            }
+
+            if (storeFull && !_limitReported)
+            {
+                _limitReported = true;
+                logger.LogWarning(
+                    "The BehaviorLock pending file {Location} is full ({Limit} accesses). " +
+                    "New accesses are not written. Review the file and remove its entries",
+                    Location,
+                    _limit);
+            }
         }
+
+        CountDropped(endpoint, endpointFull, 1);
     }
 
     /// <summary>Updates the store now, if this instance has something new for it.</summary>
@@ -89,11 +151,12 @@ internal sealed class PendingAccesses(
         lock (_storeLock)
         {
             EndpointProfile unsaved;
+            Dictionary<string, long> dropped;
             bool cleanUp;
 
             lock (_lock)
             {
-                if (_unsaved.AccessCount == 0 && !_cleanUp)
+                if (_unsaved.AccessCount == 0 && _dropped.Count == 0 && !_cleanUp)
                 {
                     return;
                 }
@@ -101,10 +164,13 @@ internal sealed class PendingAccesses(
                 // Accesses that come during the update go into a new collection, for the next update.
                 unsaved = _unsaved;
                 _unsaved = new EndpointProfile();
+                dropped = _dropped;
+                _dropped = new Dictionary<string, long>(StringComparer.Ordinal);
                 cleanUp = _cleanUp;
             }
 
             EndpointProfile? stored = null;
+            Dictionary<(string Endpoint, bool EndpointFull), long>? leftOut = null;
             try
             {
                 // The store can call this more than once. So it changes nothing but its result.
@@ -112,10 +178,29 @@ internal sealed class PendingAccesses(
                 {
                     var next = cleanUp ? current.Except(profile) : current.Copy();
                     var removed = next.AccessCount != current.AccessCount;
-                    var added = next.Merge(unsaved, options.Value.PendingLimit) > 0;
+
+                    // The limits also hold for the accesses of all instances together. Another instance can
+                    // have filled the store or an endpoint since the last update. What does not fit is counted.
+                    var notKept = new Dictionary<(string Endpoint, bool EndpointFull), long>();
+                    var added = next.Merge(
+                        unsaved,
+                        _limit,
+                        _limitPerEndpoint,
+                        (endpoint, endpointFull) => CollectionsMarshal.GetValueRefOrAddDefault(
+                            notKept, (endpoint, endpointFull), out _)++) > 0;
+
+                    // The numbers of all instances are added: each counts other requests.
+                    var counts = new Dictionary<string, long>(dropped, StringComparer.Ordinal);
+                    foreach (var ((endpoint, _), count) in notKept)
+                    {
+                        CollectionsMarshal.GetValueRefOrAddDefault(counts, endpoint, out _) += count;
+                    }
+
+                    var counted = next.AddDroppedAccesses(counts, _limit);
 
                     stored = next;
-                    return removed || added ? next : null;
+                    leftOut = notKept;
+                    return removed || added || counted ? next : null;
                 });
             }
             catch (Exception exception)
@@ -125,6 +210,10 @@ internal sealed class PendingAccesses(
                 lock (_lock)
                 {
                     _unsaved.Merge(unsaved);
+                    foreach (var (endpoint, count) in dropped)
+                    {
+                        CollectionsMarshal.GetValueRefOrAddDefault(_dropped, endpoint, out _) += count;
+                    }
                 }
 
                 if (!_failureReported)
@@ -155,7 +244,30 @@ internal sealed class PendingAccesses(
                     _known = known;
                 }
             }
+
+            if (leftOut is not null)
+            {
+                foreach (var ((endpoint, endpointFull), count) in leftOut)
+                {
+                    CountDropped(endpoint, endpointFull, count);
+                }
+            }
         }
+    }
+
+    /// <summary>Adds accesses that were not kept to the counter, when something listens to it.</summary>
+    private void CountDropped(string endpoint, bool endpointFull, long count)
+    {
+        if (_droppedCounter is not { Enabled: true } counter)
+        {
+            return;
+        }
+
+        counter.Add(count, new TagList
+        {
+            { ViolationMetrics.EndpointTag, endpoint },
+            { ViolationMetrics.LimitTag, endpointFull ? nameof(BehaviorLockOptions.PendingLimitPerEndpoint) : nameof(BehaviorLockOptions.PendingLimit) },
+        });
     }
 
     public override Task StartAsync(CancellationToken cancellationToken)

@@ -36,6 +36,11 @@ public interface IPendingStore
     /// 10 seconds, when the host stops, and only when it has something to store. The method can throw.
     /// The guard then logs the error, keeps its accesses and tries again later.
     /// </para>
+    /// <para>
+    /// Keep <see cref="EndpointProfile.DroppedAccesses"/> with the accesses, and give them to the profile
+    /// with <see cref="EndpointProfile.AddDroppedAccesses(string, long)"/> when you read it. They say which
+    /// lists are not complete.
+    /// </para>
     /// </summary>
     void Update(Func<EndpointProfile, EndpointProfile?> change);
 }

@@ -208,9 +208,14 @@ Things to know:
 
 - The pending file also collects attack attempts. It contains text that an attacker chose, for example SQL
   comments. Never copy it to the approved file without a review.
-- The pending file holds at most `PendingLimit` accesses (default 1000), because each attack attempt can
-  give a new access. Accesses over the limit are still reported, but not written.
-- A limit has one entry in the pending file, with the highest number that a request needed.
+- The pending file holds at most `PendingLimit` accesses (default 1000), and at most
+  `PendingLimitPerEndpoint` accesses of one endpoint (default 50, or `PendingLimit` when that is smaller).
+  Each attack attempt can give a new access. So without the second limit, an attack on one endpoint could
+  fill the whole file in seconds, and the real gaps of the other endpoints would not be written. Accesses
+  over a limit are still reported, logged and counted in the metrics, but not written. See
+  [Accesses that the file did not keep](#accesses-that-the-file-did-not-keep).
+- A limit has one entry in the pending file, with the highest number that a request needed. It takes one
+  place, whatever its number, and a higher number is written also when the endpoint or the file is full.
   See [Limits](checks.md#limits).
 - `Enforce` mode stops a request at its first unknown access, so the pending file gets one entry per
   request. `Audit` mode lets the request finish and writes all its unknown accesses.
@@ -221,6 +226,41 @@ Things to know:
 - An app with more than one instance needs a choice; see [Several instances of the app](#several-instances-of-the-app).
 - `Learn` mode ignores the approved file, so the recording never copies approved accesses into the profile.
 - A missing approved file gives a warning at startup. The app starts, and only the profile is used.
+
+### Accesses that the file did not keep
+
+When an endpoint has `PendingLimitPerEndpoint` accesses in the pending file, or the file has `PendingLimit`,
+the guard does not write new accesses. It counts them per endpoint in the key `$dropped` at the top of the
+file:
+
+```json
+{
+  "$dropped": [
+    "GET /search: 9950 accesses"
+  ],
+  "GET /search": [
+    "sql: SELECT * FROM Products WHERE Name = '' UNION SELECT ...",
+    "..."
+  ],
+  "GET /orders/{id}": [
+    "sql: SELECT * FROM Orders WHERE Id = ?"
+  ]
+}
+```
+
+- A line in `$dropped` means that the list of the endpoint is not complete. Many accesses of one endpoint
+  most often mean an attack on it. Read its entries with care, and look for the attack in the log.
+- The number counts each access that was not written, also the same access again. It is not the number of
+  different accesses: the guard does not keep what it drops, so that an attack cannot fill its memory.
+- No entry ever pushes out another one. So an attacker cannot remove the entries that are in the file.
+- The guard logs a warning once per endpoint when the endpoint reaches its limit, and once when the whole
+  file is full. The metric `behaviorlock.pending.dropped` counts the accesses; see [Metrics](monitoring.md#metrics).
+- Remove the line when you have reviewed the endpoint. The guard adds a new line when it drops accesses again.
+- The guard reads `$dropped` as a count, never as an endpoint. When you copy the whole pending file to the
+  approved file, the key is ignored there. A line that is not in the form `<endpoint>: <number> accesses` is
+  left out at the next write.
+- A pending file without `$dropped`, for example from version 0.3.0, is read as before. An endpoint that has
+  more entries than `PendingLimitPerEndpoint` keeps them all, but gets no new ones.
 
 ### Several instances of the app
 
@@ -237,7 +277,14 @@ all instances the same `PendingPath`. You then review one file.
 
 - Each instance adds its new accesses to what the file has in that moment. So no instance overwrites the
   accesses of another one.
-- `PendingLimit` counts the accesses of all instances together.
+- `PendingLimit` and `PendingLimitPerEndpoint` count the accesses of all instances together. An instance
+  that writes adds its new accesses in sorted order, while they fit. What does not fit is added to the
+  numbers in `$dropped`. The numbers of all instances are added up, because each instance counts other
+  requests. The file never gets more accesses than the limits allow, whatever the order of the instances.
+  Which accesses get in first depends on which instance writes first.
+- Older instances of version 0.3.0 can write the same file during a deployment. They do not know the limit of
+  an endpoint, and they keep `$dropped` as if it were an endpoint, with its lines as entries. The new
+  instances read it as a count again.
 - An instance that starts takes out the entries that its own profile allows. The other entries stay.
 - Next to the pending file there is an empty file with `.lock` at the end of its name. An instance holds it
   while it reads and writes the pending file. Leave it there.
@@ -273,6 +320,10 @@ builder.Services.AddBehaviorLock(builder.Configuration.GetSection("BehaviorLock"
 | `Location` | Names the place, for the log |
 | `Load` | Returns the stored accesses. The guard calls it once, at the start |
 | `Update` | Reads the stored accesses, gives them to a function of the guard, and stores the profile that the function returns. No other instance may store anything between the read and the write. Use a transaction or a lock of the store for this |
+
+Keep `EndpointProfile.DroppedAccesses` together with the accesses, and give the numbers back with
+`AddDroppedAccesses` when you load them. A store that does not keep them still works, but nobody sees that
+the list of an endpoint is not complete.
 
 The guard calls `Update` on a background thread, at most every 10 seconds and when the host stops. When it
 throws, the guard logs an error, keeps its accesses and tries again. The package has no such store for a
