@@ -121,6 +121,11 @@ Things to know:
   profile keeps them rounded up to 10, 100, 1000 and so on.
 - **A new version of the database provider changes the profile.** The `$database` entry has the version, and
   the SQL can change too. The check then fails, and that is wanted: record again and commit.
+- **A new version of BehaviorLock can change the entries too.** The [changelog](../CHANGELOG.md) lists each
+  such change. For example, a profile from version 0.3.0 or older has the statements of a command with several
+  statements as `sql:` entries. Now they are `sql-batch:` entries, so `Enforce` mode blocks such a command
+  until the profile is recorded again. See
+  [Commands with several statements](checks.md#commands-with-several-statements).
 - **Record with one target framework.** A test project with several target frameworks runs once for each,
   and each run can use another provider version. Let only one of them write the committed file.
 

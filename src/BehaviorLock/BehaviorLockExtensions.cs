@@ -114,8 +114,9 @@ public static class BehaviorLockExtensions
     /// builder.Services.AddScoped&lt;DbConnection&gt;(services =&gt;
     ///     new NpgsqlConnection(connectionString).WithBehaviorLock(services));
     /// </code>
-    /// A command gives the same entries in the profile as a command of EF Core: one <c>sql:</c> entry per
-    /// statement and one <c>rows:</c> entry. A stored procedure gives <c>sql: procedure name</c>.
+    /// A command gives the same entries in the profile as a command of EF Core: one <c>sql:</c> entry, or one
+    /// <c>sql-batch:</c> entry per statement when the command has several statements, and one <c>rows:</c>
+    /// entry. A stored procedure gives <c>sql: procedure name</c>.
     /// <para>
     /// The result owns the connection: dispose the result, and not the connection that you gave.
     /// Code that needs the connection type of the driver itself, for example a bulk copy, cannot use the

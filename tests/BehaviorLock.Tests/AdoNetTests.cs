@@ -116,7 +116,9 @@ public sealed class AdoNetTests(AdoProfile profile) : IClassFixture<AdoProfile>,
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(2, api.Scalar("SELECT COUNT(*) FROM Users"));
-        Assert.Equal(ResourceAccess.Sql("DELETE FROM Users"), Assert.Single(api.Violations.Items).Access);
+        // The second statement makes the query a part of a command with several statements. The profile has
+        // the query only as a command of its own, so the first statement is blocked already.
+        Assert.Equal(ResourceAccess.SqlBatch(SearchShape), Assert.Single(api.Violations.Items).Access);
     }
 
     [Fact]

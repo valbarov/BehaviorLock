@@ -62,6 +62,7 @@ internal sealed class AccessGuard(
         var violation = new GuardViolation(context.Endpoint, access.RoundedUp(), blocked)
         {
             RequestId = context.RequestId,
+            Hint = HintFor(context.Endpoint, access),
         };
         foreach (var sink in sinks)
         {
@@ -74,6 +75,16 @@ internal sealed class AccessGuard(
             throw new GuardViolationException(violation);
         }
     }
+
+    // A profile that an older version recorded has each statement of a command with several statements
+    // as a "sql:" entry. Such a statement is now a "sql-batch:" access, so it is not in that profile.
+    // An injection that adds a statement to a single query gives the same violation, so the hint names both.
+    private string? HintFor(string endpoint, ResourceAccess access) =>
+        access.Kind == ResourceAccess.SqlBatchKind && profile.IsAllowed(endpoint, ResourceAccess.Sql(access.Key))
+            ? "The profile has this statement only as a command of its own, not in a command with several " +
+              "statements. This can be an injection that added a statement. " +
+              "If an older version of BehaviorLock recorded the profile, record it again."
+            : null;
 
     // No context means the access is outside a guarded request, for example startup code.
     // The context has the own mode of the endpoint or scope. The global mode is read for each access,

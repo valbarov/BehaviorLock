@@ -26,7 +26,8 @@ app.MapGet("/products/search", (string name, DbConnection db) =>
     db.QueryAsync<Product>("SELECT * FROM Products WHERE Name LIKE @name", new { name }));
 ```
 
-A command gives the same entries as a command of EF Core: one `sql:` entry per statement, and one `rows:`
+A command gives the same entries as a command of EF Core: one `sql:` entry, or one `sql-batch:` entry per
+statement when the command has [several statements](#commands-with-several-statements), and one `rows:`
 entry when the command has a reader. The modes, the pending file, the [scopes](#background-jobs) and the
 [SQL dialects](#sql-dialects) work in the same way. An app can use both ways together.
 
@@ -204,6 +205,54 @@ Things to know:
 - In `Enforce` mode, a response with a size limit starts at its first write or flush. A call to
   `Response.StartAsync` alone does not send the headers.
 - Set `CheckLimits` to `false` to turn both limits off.
+
+## Commands with several statements
+
+A command can have several statements, separated by `;`. EF Core sends such commands for SQL Server, for
+example `SET NOCOUNT ON; INSERT ...`, and Dapper sends them for `QueryMultiple`. A stacked injection makes
+them too: `5; DELETE FROM Orders WHERE Id = 7` adds a statement to a query that has only one.
+
+So each statement of a command with several statements gets its own kind of entry, `sql-batch:`. A command
+with one statement keeps the kind `sql:`.
+
+```json
+"POST /orders": [
+  "sql-batch: INSERT INTO [Orders] ([Total], [UserId]) OUTPUT INSERTED.[Id] VALUES (?)",
+  "sql-batch: SET IMPLICIT_TRANSACTIONS OFF",
+  "sql-batch: SET NOCOUNT ON",
+  "sql: SELECT [o].[Id], [o].[Total] FROM [Orders] AS [o] WHERE [o].[Id] = ?"
+]
+```
+
+- **A statement with only a `sql:` entry cannot be part of a command with several statements.** An injection
+  that adds a statement to a single query is blocked, also when the added statement is legal for the
+  endpoint as a command of its own. The query is now one of several statements, and the profile does not
+  have it as a `sql-batch:` entry.
+- **A statement with only a `sql-batch:` entry cannot run alone.** It must be in the profile as a `sql:`
+  entry for that.
+- **The number and the order of the statements do not matter.** Each statement of the command must have a
+  `sql-batch:` entry, and that is all. A batch of the data can have more or fewer statements than the
+  recording: a recording with two equal `INSERT` statements also allows five of them.
+- **What counts as a statement:** the text between two `;`. A `;` inside a string, a comment or a name in
+  quotes or brackets does not end a statement. An empty statement does not count, so `SELECT 1;` is one
+  statement. A comment after the last `;` is a statement of its own. Equal statements count one by one, so
+  three equal `INSERT` statements are a command with several statements.
+- **A command that is [not normalized](#sql-dialects) is one `sql:` entry**, also when it has a `;`. The
+  entry is the whole text, so only the same text matches it, and an added statement changes the text.
+- **A stored procedure is one `sql:` entry.**
+- **The `rows:` entry of a command does not change.** It has all the statement shapes of the command, as before.
+- **When a `sql-batch:` access is blocked and the profile has the same statement as a `sql:` entry**, the log
+  line and the exception get a hint. It says that the profile has the statement only as a command of its own.
+  The cause can be an injection, or a profile that an older version recorded; see below.
+
+**A profile from BehaviorLock 0.3.0 or older must be recorded again** when the app sends commands with several
+statements. Such a profile has their statements as `sql:` entries, so `Enforce` mode blocks these commands.
+With SQL Server, EF Core sends most saves as such commands. With SQLite, EF Core sends one statement per
+command, so these entries do not change. An entry of such a command in the approved file needs the kind
+`sql-batch:` too; change it by hand.
+
+What is left: an injection into a command that has several statements already can add any statement with a
+`sql-batch:` entry of the endpoint, or repeat one. See [Known limits](known-limits.md).
 
 ## SQL dialects
 

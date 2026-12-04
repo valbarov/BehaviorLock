@@ -14,6 +14,10 @@ The id at the end is `HttpContext.TraceIdentifier`. ASP.NET Core adds the same i
 scope of the request. So when a user got a 403, search the log for the id of that request to see why.
 A violation in a [background job](checks.md#background-jobs) has no request and no id.
 
+Some violations have a hint after the id, in `violation.Hint`. For example, a statement of a command with
+several statements gets one when the profile has the statement only as a command of its own. See
+[Commands with several statements](checks.md#commands-with-several-statements).
+
 Add your own sink to send alerts to another system:
 
 ```csharp
@@ -21,7 +25,7 @@ public sealed class PagerSink : IViolationSink
 {
     public void Report(GuardViolation violation)
     {
-        // violation.Endpoint, violation.Access, violation.Blocked, violation.RequestId
+        // violation.Endpoint, violation.Access, violation.Blocked, violation.RequestId, violation.Hint
     }
 }
 
@@ -39,7 +43,7 @@ an endpoint stays at zero while it gets its normal traffic.
 | Meter | `BehaviorLock` |
 | Counter | `behaviorlock.violations` |
 | Tag `behaviorlock.endpoint` | The endpoint key or the name of the scope, for example `GET /products/{id}` |
-| Tag `behaviorlock.kind` | The kind of the access: `sql`, `http`, `caller`, `rows` or `response` |
+| Tag `behaviorlock.kind` | The kind of the access: `sql`, `sql-batch`, `http`, `caller`, `rows` or `response` |
 | Tag `behaviorlock.blocked` | `true` when the access was blocked, `false` when it was only reported |
 
 With OpenTelemetry, add the meter by its name:

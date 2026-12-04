@@ -13,6 +13,11 @@ public interface ISqlNormalizer
     /// When the normalizer cannot be sure where a string or a comment ends,
     /// it returns the whole command as it is, as one statement.
     /// <para>
+    /// The number of statements matters: one statement gives a <c>sql</c> access, and each statement of a
+    /// result with several statements gives a <c>sql-batch</c> access. So do not join or split statements
+    /// in another way than the database does. See <see cref="ResourceAccess.SqlBatch"/>.
+    /// </para>
+    /// <para>
     /// The result must depend only on the two arguments. The guard keeps it and uses it again for
     /// later commands with the same text; see <see cref="BehaviorLockOptions.SqlShapeCacheSize"/>.
     /// </para>
