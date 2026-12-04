@@ -246,6 +246,18 @@ public sealed partial class EndpointProfile
         }
     }
 
+    /// <summary>The keys of all endpoints in the profile, as a copy.</summary>
+    internal IReadOnlyList<string> EndpointKeys
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _endpoints.Keys.ToArray();
+            }
+        }
+    }
+
     /// <summary>The endpoints and their accesses as a sorted copy, so that the saved file gives stable diffs.</summary>
     public SortedDictionary<string, string[]> ToDictionary()
     {

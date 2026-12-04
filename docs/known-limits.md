@@ -26,6 +26,9 @@ Back to the [overview](../README.md#documentation).
   path during recording, that path becomes legal. Review the profile diff.
 - **Missing test coverage blocks legal traffic.** A legal path that no test covers gets a 403 in `Enforce` mode.
   Run `Audit` mode with a pending file first; see [Find the gaps in production](profile.md#find-the-gaps-in-production).
+- **The startup warning does not see each method of an endpoint that takes every method.** Such an endpoint,
+  for example one from `app.Map`, counts as covered when the profile has it with one method. A request with
+  another method still has no entry. See [Record the profile from tests](profile.md#record-the-profile-from-tests).
 - **Endpoints with the same method and route pattern share one profile entry.** The actions of a conventional
   MVC route each get their own key, but other endpoints do not. For example, two minimal APIs with the same
   pattern and different host rules share one entry, so each may do what the other one records. See

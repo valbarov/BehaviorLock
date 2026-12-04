@@ -20,6 +20,13 @@ checks it.
 BehaviorLock: the profile at /app/behavior.lock.json does not have 2 of the endpoints of the app: GET /reports, POST /orders/{id}/refund. Enforce mode blocks every SQL command and every outbound call of such an endpoint. Add a legal request for each of them to the recording
 ```
 
+Some endpoints take every HTTP method, for example one from `app.Map` or a conventional MVC action without an
+attribute like `[HttpGet]`. The guard gives such an endpoint the key of the method of each request, so at startup
+the method is not known. Such an endpoint is covered when the profile has it with any method. When it is
+missing, the warning and `FindUnprofiled` name it with `*` as the method, for example `* /reports`. One method
+is enough for the warning, but in `Enforce` mode each method that clients use needs its own legal request in
+the recording. An endpoint that MVC adds only to make links gets no requests, so it is not named.
+
 One request per endpoint is not enough. Each legal path that touches different resources needs its own
 request. For example, `GET /products?sort=Price` and `GET /products?sort=Name` give two SQL shapes.
 

@@ -17,6 +17,10 @@ public sealed class ConventionalRouteTests
     private const string Attribute = "GET mvc/controller";
     private const string Minimal = "GET /minimal";
 
+    // An endpoint that takes every HTTP method has * as the method in the coverage.
+    private const string AnyMinimal = "* /any";
+    private const string AnyAction = $"* {ConventionalRouteApi.Route} (controller: Home, action: Any)";
+
     [Fact]
     public async Task Each_action_of_a_conventional_route_has_its_own_key()
     {
@@ -75,10 +79,13 @@ public sealed class ConventionalRouteTests
 
         // mvc/action is the second action of the attribute-routed controller.
         Assert.Equal(
-            [Minimal, "GET mvc/action", Attribute, AdminDelete, HomeIndex, HomeSecret],
+            [AnyMinimal, AnyAction, Minimal, "GET mvc/action", Attribute, AdminDelete, HomeIndex, HomeSecret],
             EndpointCoverage.FindUnprofiled(api.Services));
 
-        foreach (var path in new[] { "/Home/Index", "/Home/Secret", "/Admin/Delete", "/minimal", "/mvc/action", "/mvc/controller" })
+        foreach (var path in new[]
+        {
+            "/Home/Index", "/Home/Secret", "/Home/Any", "/Admin/Delete", "/minimal", "/any", "/mvc/action", "/mvc/controller",
+        })
         {
             await Send(api, path, HttpStatusCode.OK);
         }

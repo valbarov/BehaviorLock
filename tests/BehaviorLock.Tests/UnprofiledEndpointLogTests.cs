@@ -4,7 +4,8 @@ namespace BehaviorLock.Tests;
 
 /// <summary>
 /// When the app starts in Audit or Enforce mode, a warning names the endpoints that the profile does not
-/// have. So the gap is seen before the first 403. See <see cref="ModeTestApi"/> and <see cref="TinyApi"/>.
+/// have. So the gap is seen before the first 403. See <see cref="ModeTestApi"/>, <see cref="TinyApi"/> and
+/// <see cref="ConventionalRouteApi"/>.
 /// </summary>
 public sealed class UnprofiledEndpointLogTests
 {
@@ -16,6 +17,15 @@ public sealed class UnprofiledEndpointLogTests
     [
         "GET /whoami", "GET /text", "GET /json", "GET /chunks", "GET /unflushed",
         "GET /fetch", "GET /fetch-quiet", "GET /fetch-factory",
+    ];
+
+    // The endpoints of ConventionalRouteApi that have HTTP methods. /any and the action Any take every method.
+    private static readonly string[] ConventionalRouteApiEndpoints =
+    [
+        "GET /minimal", "GET mvc/controller", "GET mvc/action",
+        $"GET {ConventionalRouteApi.Route} (controller: Home, action: Index)",
+        $"GET {ConventionalRouteApi.Route} (controller: Home, action: Secret)",
+        $"GET {ConventionalRouteApi.Route} (controller: Admin, action: Delete)",
     ];
 
     [Theory]
@@ -59,6 +69,42 @@ public sealed class UnprofiledEndpointLogTests
         await using var api = await TinyApi.StartAsync(GuardMode.Enforce, Profile(TinyApiEndpoints));
 
         Assert.Empty(api.Logs.Warnings);
+    }
+
+    [Fact]
+    public async Task An_endpoint_that_takes_every_method_is_named_with_a_star()
+    {
+        await using var api = await ConventionalRouteApi.StartAsync(GuardMode.Enforce, Profile(ConventionalRouteApiEndpoints));
+
+        var warning = Assert.Single(CoverageWarnings(api.Logs));
+
+        Assert.Contains(
+            $"does not have 2 of the endpoints of the app: * /any, * {ConventionalRouteApi.Route} (controller: Home, action: Any). Enforce mode",
+            warning);
+    }
+
+    [Fact]
+    public async Task One_method_in_the_profile_covers_an_endpoint_that_takes_every_method()
+    {
+        var profile = Profile(ConventionalRouteApiEndpoints.Concat(
+            ["POST /any", $"DELETE {ConventionalRouteApi.Route} (controller: Home, action: Any)"]));
+        await using var api = await ConventionalRouteApi.StartAsync(GuardMode.Enforce, profile);
+
+        Assert.Empty(CoverageWarnings(api.Logs));
+        Assert.Empty(EndpointCoverage.FindUnprofiled(api.Services));
+    }
+
+    [Fact]
+    public async Task An_endpoint_with_methods_needs_the_entry_of_its_own_method()
+    {
+        // The profile has every endpoint, but /minimal with POST instead of GET.
+        var profile = Profile(ConventionalRouteApiEndpoints.Except(["GET /minimal"]).Concat(
+            ["POST /minimal", "GET /any", $"GET {ConventionalRouteApi.Route} (controller: Home, action: Any)"]));
+        await using var api = await ConventionalRouteApi.StartAsync(GuardMode.Enforce, profile);
+
+        var warning = Assert.Single(CoverageWarnings(api.Logs));
+
+        Assert.Contains("does not have 1 of the endpoints of the app: GET /minimal. Enforce mode", warning);
     }
 
     [Theory]
