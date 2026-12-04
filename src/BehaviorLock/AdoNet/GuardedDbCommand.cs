@@ -195,7 +195,7 @@ internal sealed class GuardedDbCommand : DbCommand
         // A stored procedure and a table are names. Only a text is SQL that the normalizer can read.
         var type = _inner.CommandType;
         return type == CommandType.Text
-            ? commands.Check(_inner.CommandText, _owner.Dialect)
+            ? commands.Check(_inner.CommandText, _owner.Dialect, _inner.Parameters)
             : commands.CheckName(type, _inner.CommandText);
     }
 

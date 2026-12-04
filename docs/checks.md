@@ -214,11 +214,31 @@ or from the driver of a [guarded connection](#dapper-and-adonet):
 
 | Provider or driver | Rules |
 |---|---|
-| SQLite, Oracle | Standard strings and comments |
-| SQL Server | Standard strings. A comment can contain a comment |
+| SQLite, Oracle | Standard strings and comments. `[...]` is a name |
+| SQL Server | Standard strings. A comment can contain a comment. `[...]` is a name |
 | PostgreSQL | `$$...$$` and `$tag$...$tag$` are strings. A comment can contain a comment. Backslash: see below |
 | MySQL, MariaDB | `#` starts a comment. Backslash: see below |
 | Any other provider | Not known. Every text that databases read in different ways is in doubt |
+
+A name in quotes, backticks or brackets stays in the shape as it is. A quote or `--` inside such a name is
+part of the name. A `$` inside a name, as in `a$b`, is part of the name too.
+
+**Only the parameters of the drivers become `?`.** The same text can be code in another database. For
+example, `$IDENTITY` is a column in SQL Server, so `WHERE Id = $IDENTITY` is true for each row:
+
+| Provider or driver | Becomes `?` | Stays in the shape |
+|---|---|---|
+| SQLite, Oracle | `@name`, `:name`, `$name`, `$1` | |
+| SQL Server | `@name`. `$12` is money: it becomes `?`, but it is a value and not a parameter | `$name`, `:name` |
+| PostgreSQL | `$1`. `@name` and `:name` only when the command has a parameter of that name | `$name` |
+| MySQL, MariaDB | `@name` | `$name`, `:name` |
+| Any other provider | `@name` and `:name` only when the command has a parameter of that name. `$1` is a value | `$name` |
+
+Npgsql changes `@name` and `:name` to a parameter only when the command has a parameter of that name, with
+or without the `@`, in any case. Otherwise it sends the text to PostgreSQL as it is, and there `@` is an
+operator: `WHERE Id = @Id` compares `Id` with its absolute value. So the guard compares these names with the
+parameters of the command. When one of them is not a parameter, the command is not normalized. A `.` is
+part of such a name, as for Npgsql: `@p.x` is the parameter `p.x`.
 
 **When in doubt, the command is not normalized.** MySQL and PostgreSQL read `\'` as a quote inside the string
 or as the end of the string. That depends on a setting of the server, which the guard cannot see. So the
@@ -231,7 +251,8 @@ parameters still works. A command that is built from user input never matches, a
 Two more rules close other ways to keep the shape:
 
 - Only a list of parameters is reduced to one placeholder: `IN (@a, @b, @c)` becomes `IN (?)`. A list with a
-  literal keeps its length, because an injection could add a value or a whole `VALUES` row.
+  literal keeps its length, because an injection could add a value or a whole `VALUES` row. Money in SQL
+  Server, like `$12`, is a literal here.
 - Letters directly after a number are not part of the number: `1OR` becomes `?OR`.
 
 ## Background jobs

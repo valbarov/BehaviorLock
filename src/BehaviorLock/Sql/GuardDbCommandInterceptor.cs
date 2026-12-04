@@ -76,7 +76,7 @@ internal sealed class GuardDbCommandInterceptor(
         // Normalizing costs time and memory, so skip it when the guard would ignore the result.
         if (commands.IsActive)
         {
-            commands.Check(command.CommandText, DialectOf(eventData?.Context));
+            commands.Check(command.CommandText, DialectOf(eventData?.Context), command.Parameters);
         }
     }
 
@@ -90,7 +90,7 @@ internal sealed class GuardDbCommandInterceptor(
     {
         if (commands.ChecksRows && commands.IsActive)
         {
-            var shapes = commands.ShapesOf(command.CommandText, DialectOf(eventData.Context));
+            var shapes = commands.ShapesOf(command.CommandText, DialectOf(eventData.Context), command.Parameters);
             commands.CheckRows(shapes, eventData.ReadCount);
         }
     }

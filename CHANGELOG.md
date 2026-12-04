@@ -39,8 +39,37 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   lock file is not free within 30 seconds, the stop of the host fails with an error that names the file, and
   the file is not changed. `IProfileStore` does not change. See
   [Check the profile in CI](docs/profile.md#check-the-profile-in-ci).
+- **The SQL normalizer replaces only real parameters by `?`.** Before, `@name`, `:name` and `$name` became
+  `?` in every dialect. So an injection that the database reads as code kept the legal shape. In SQL Server,
+  `WHERE Id = $IDENTITY` is true for each row. In PostgreSQL, `WHERE Id = @Id` compares `Id` with its absolute
+  value, because Npgsql sends `@Id` as it is when the command has no parameter `Id`. Money in SQL Server, like
+  `$5`, counted as a parameter, so an injection could add rows to `VALUES (5)` and keep the shape. Now each
+  dialect has its own parameters, and with PostgreSQL and a database that is not known, `@name` and `:name`
+  must be parameters of the command. See [SQL dialects](docs/checks.md#sql-dialects).
+- **A quote inside a name in brackets starts no string.** In SQL Server and SQLite, `[Customer's Name]` is a
+  name. Before, the normalizer read a string from the quote on, so it replaced the rest of the statement by
+  `?`, also an injection in it. Now the name stays in the shape as it is.
 
 ### Changed
+
+- **Some SQL shapes change, so a profile with them must be recorded again.** Shapes without the parts below
+  do not change. The usual parameters of EF Core, Dapper, Npgsql, SQLite, MySqlConnector and SqlClient still
+  become `?` as before.
+  - `$name`, like `$IDENTITY` or `$action`, stays in the shape in SQL Server, PostgreSQL, MySQL and a database
+    that is not known. It was `?`.
+  - `:name` stays in the shape in SQL Server and MySQL. It was `?`.
+  - Money in SQL Server, and `$1` in a database that is not known, is a literal: a list of it keeps its
+    length. `IN ($1, $2)` was `IN (?)` and is now `IN (?, ?)`.
+  - Letters directly after `$` and digits stay in the shape in SQL Server, PostgreSQL and a database that is
+    not known: `$12abc` was `?` and is now `?abc`.
+  - A `$` and the text after it inside a name stay in the shape: `a$b` and `V$SESSION` were `a?` and `V?` in
+    all dialects except PostgreSQL.
+  - In SQL Server and SQLite a name in brackets stays as it is: `[Address 2]` was `[Address ?]`, and two
+    spaces in a name are no longer one. A name with `]]` in it is not normalized.
+  - In a database that is not known, a command with `[...]` that contains a quote, `--` or `/*` is not normalized.
+  - In PostgreSQL and a database that is not known, a command with `@name` or `:name` that is not a parameter
+    of the command is not normalized. Examples: the array slice `a[1:n]`, an operator directly before a name
+    like `a <@b`, and in a database that is not known, a variable that a batch declares. `@p.x` is now one name.
 
 - **A profile that was recorded with conventional MVC routes must be recorded again.** Its old keys match no
   endpoint now, so `Enforce` mode blocks the accesses of these actions. An entry of such an action in the
