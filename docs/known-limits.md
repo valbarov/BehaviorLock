@@ -18,6 +18,15 @@ Back to the [overview](../README.md#documentation).
 - **Redis is covered only with an extra package, and only for StackExchange.Redis.** The guard then checks
   the command and the shape of each key, but not the values. A key part without a digit looks like a name,
   so some apps need their own key rule. See [Redis](redis.md).
+- **The guard checks nothing when it runs before routing.** It needs the endpoint of the request, and routing
+  chooses it. When the app calls `UseBehaviorLock` before `UseRouting`, every request runs without a check, also
+  in `Enforce` mode. The guard cannot see this when the app starts. It logs an error once, after the first
+  request that has an endpoint, and it does not stop the app. Middleware after the guard that runs the request
+  again, like `UseStatusCodePagesWithReExecute`, gives the same error for the endpoint that it runs. In
+  `Learn` mode the guard records no endpoint with the wrong order.
+- **An endpoint without a route pattern is not checked.** Such an endpoint comes from other middleware, not
+  from routing, and it has no key in the profile. The guard logs a warning once for each such endpoint. A
+  request that no endpoint takes, like a 404 or a wrong HTTP method, is normal and gives no log.
 - **Code outside a request is checked only inside a scope.** Startup code and a background job without a
   scope are not checked. See [Background jobs](checks.md#background-jobs).
 - **No request-wide rollback.** A blocked access never runs, but earlier writes of the same request stay,

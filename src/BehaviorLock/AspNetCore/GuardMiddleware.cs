@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace BehaviorLock;
@@ -11,6 +13,7 @@ namespace BehaviorLock;
 /// A change of the global mode applies to the next access, also in a request that is already running.
 /// It also checks the caller before the endpoint runs, and the size of the response body.
 /// Must run after routing, and after authentication and authorization.
+/// When routing runs after it, it logs an error once. An endpoint without a route gets a warning once.
 /// </summary>
 internal sealed class GuardMiddleware(
     RequestDelegate next,
@@ -18,17 +21,61 @@ internal sealed class GuardMiddleware(
     EndpointProfile profile,
     IAccessGuard guard,
     LiveSettings settings,
-    IOptions<BehaviorLockOptions> options)
+    IOptions<BehaviorLockOptions> options,
+    ILogger<GuardMiddleware> logger)
 {
     // The number does not matter here: it only names the limit to look up.
     private static readonly ResourceAccess ResponseSizeLimit = ResourceAccess.ResponseSize(0);
+
+    // Routing gives these endpoints to a request that no endpoint takes, for example one with a wrong
+    // HTTP method. They only set the status code, so they need no guard and no warning.
+    private static readonly HashSet<string> RejectionEndpoints =
+    [
+        "405 HTTP Method Not Supported",
+        "406 HTTP Unsupported Encoding",
+        "415 HTTP Unsupported Media Type",
+    ];
+
+    // The number of endpoints without a route that get a warning. It keeps the memory small.
+    private const int MaxWarnedEndpoints = 100;
+
+    // The endpoints without a route that already have a warning. One instance of the middleware serves one app.
+    private readonly ConcurrentDictionary<string, bool> _warnedEndpoints = new(StringComparer.Ordinal);
+    private int _warnedCount;
+
+    // 1 when the error about the order of the middleware is in the log.
+    private int _orderLogged;
 
     public async Task InvokeAsync(HttpContext http)
     {
         var global = settings.Mode;
 
-        if (global == GuardMode.Off || http.GetEndpoint() is not RouteEndpoint routeEndpoint)
+        if (global == GuardMode.Off)
         {
+            await next(http);
+            return;
+        }
+
+        var found = http.GetEndpoint();
+        if (found is null)
+        {
+            // Most often no route matched, as with a 404 or a static file. Such a request needs no guard.
+            try
+            {
+                await next(http);
+            }
+            finally
+            {
+                // Also when the endpoint threw.
+                CheckOrder(http);
+            }
+
+            return;
+        }
+
+        if (found is not RouteEndpoint routeEndpoint)
+        {
+            WarnAboutEndpointWithoutRoute(found);
             await next(http);
             return;
         }
@@ -95,6 +142,54 @@ internal sealed class GuardMiddleware(
             http.Response.Clear();
             http.Response.StatusCode = StatusCodes.Status403Forbidden;
         }
+    }
+
+    /// <summary>
+    /// Logs an error once when routing chose a route endpoint after the guard had run. That endpoint ran without
+    /// a check. Most often the app calls <c>UseRouting</c> after <c>UseBehaviorLock</c>, and then no request
+    /// is checked. Middleware after the guard that runs the request again with a new path, like
+    /// <c>UseStatusCodePagesWithReExecute</c>, also routes after the guard.
+    /// The guard cannot know the endpoint before the request runs, so it can only tell afterwards.
+    /// </summary>
+    private void CheckOrder(HttpContext http)
+    {
+        if (Volatile.Read(ref _orderLogged) != 0
+            || http.GetEndpoint() is not RouteEndpoint late
+            || Interlocked.Exchange(ref _orderLogged, 1) != 0)
+        {
+            return;
+        }
+
+        logger.LogError(
+            "BehaviorLock did not check the endpoint '{Endpoint}': routing chose it after the guard had run. " +
+            "Most often the app calls UseRouting after UseBehaviorLock. Then the guard checks no request at all, " +
+            "also in Enforce mode. Call UseBehaviorLock after UseRouting. Middleware that runs the request again, " +
+            "like UseStatusCodePagesWithReExecute, has the same effect for the endpoint that it runs: call such " +
+            "middleware before UseBehaviorLock. This error is logged once",
+            EndpointKey.Create(http.Request.Method, late));
+    }
+
+    /// <summary>
+    /// Logs a warning once per endpoint that has no route pattern. Such an endpoint has no key in the profile,
+    /// so it is not checked. Other middleware can set it. The endpoints of routing for a request that no
+    /// endpoint takes, for example with a wrong HTTP method, are normal and get no warning.
+    /// </summary>
+    private void WarnAboutEndpointWithoutRoute(Endpoint endpoint)
+    {
+        var name = endpoint.DisplayName ?? "(no name)";
+        if (RejectionEndpoints.Contains(name)
+            || _warnedEndpoints.ContainsKey(name)
+            || Volatile.Read(ref _warnedCount) >= MaxWarnedEndpoints
+            || !_warnedEndpoints.TryAdd(name, true))
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _warnedCount);
+        logger.LogWarning(
+            "BehaviorLock does not check the endpoint '{Endpoint}': it has no route pattern, so it has no key " +
+            "in the profile. Its requests run without the guard. This warning is logged once for each endpoint",
+            name);
     }
 
     /// <summary>

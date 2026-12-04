@@ -23,6 +23,12 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   when it was not. Now it is named when the profile does not have it with any method, with `*` as the method,
   for example `* /reports`. The key that the guard uses for a request does not change. See
   [Record the profile from tests](docs/profile.md#record-the-profile-from-tests).
+- **The guard logs an error when it runs before routing.** When an app called `UseBehaviorLock` before
+  `UseRouting`, the guard saw no endpoint and checked no request, also in `Enforce` mode, and nothing said so.
+  Now the guard logs an error once, after the first request that routing gave an endpoint. Middleware after the
+  guard that runs the request again, like `UseStatusCodePagesWithReExecute`, gives the same error. An endpoint
+  without a route pattern, which other middleware can set, gets a warning once, because it is not checked.
+  A 404 or a wrong HTTP method gives no log. See [Known limits](docs/known-limits.md).
 
 ### Changed
 

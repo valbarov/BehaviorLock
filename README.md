@@ -135,6 +135,11 @@ app.UseBehaviorLock();
 
 `Audit` is also the mode when the configuration has none.
 
+A `WebApplication` runs routing first when the app does not call `app.UseRouting()`. When your app calls
+`app.UseRouting()` itself, call `app.UseBehaviorLock()` after it. Before routing, the guard sees no endpoint and
+checks no request, also in `Enforce` mode. The guard then logs an error once, after the first request with an
+endpoint. See [Known limits](docs/known-limits.md).
+
 An app with Dapper or plain ADO.NET uses a guarded connection in the place of the connection of its driver.
 It needs no EF Core for that. See [Dapper and ADO.NET](docs/checks.md#dapper-and-adonet).
 

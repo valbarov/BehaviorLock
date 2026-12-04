@@ -54,6 +54,7 @@ builder.Services.AddScoped<DbConnection>(services =>
 var app = builder.Build();
 
 // 3. Add the middleware after routing, authentication and authorization, and before the endpoints.
+//    When the app calls app.UseRouting() itself, call app.UseBehaviorLock() after it.
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseBehaviorLock();
