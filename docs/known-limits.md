@@ -26,6 +26,10 @@ Back to the [overview](../README.md#documentation).
   path during recording, that path becomes legal. Review the profile diff.
 - **Missing test coverage blocks legal traffic.** A legal path that no test covers gets a 403 in `Enforce` mode.
   Run `Audit` mode with a pending file first; see [Find the gaps in production](profile.md#find-the-gaps-in-production).
+- **Endpoints with the same method and route pattern share one profile entry.** The actions of a conventional
+  MVC route each get their own key, but other endpoints do not. For example, two minimal APIs with the same
+  pattern and different host rules share one entry, so each may do what the other one records. See
+  [The key of an endpoint](profile.md#the-key-of-an-endpoint).
 - **The approved file and the mode of an endpoint weaken the guard when they are used without care.**
   An approved attack is legal from then on, and an endpoint with the mode `Off` or `Audit` is not protected.
   Review both in the pull request.

@@ -23,6 +23,24 @@ BehaviorLock: the profile at /app/behavior.lock.json does not have 2 of the endp
 One request per endpoint is not enough. Each legal path that touches different resources needs its own
 request. For example, `GET /products?sort=Price` and `GET /products?sort=Name` give two SQL shapes.
 
+## The key of an endpoint
+
+Each endpoint has one entry in the profile. Its key is the HTTP method and the route pattern, as the code
+writes the pattern:
+
+| Endpoint | Key |
+|---|---|
+| `app.MapGet("/products/{id}", ...)` | `GET /products/{id}` |
+| `[Route("orders")]` on a controller and `[HttpPost("{id}/refund")]` on an action | `POST orders/{id}/refund` |
+| An action `Secret` of a `HomeController` on the route `{controller=Home}/{action=Index}/{id?}` | `GET {controller=Home}/{action=Index}/{id?} (controller: Home, action: Secret)` |
+
+A conventional route, from `MapControllerRoute` or `MapDefaultControllerRoute`, is the pattern of many
+actions. So the key of such an action also names the values that select the action: `area`, `controller`,
+`action` and `page`, in this order. Only the values that are route parameters of the pattern are named.
+Each action then has its own entry, and what one action records does not allow anything for another action.
+
+The key of an attribute route and of a minimal API has no such part.
+
 ## Check the profile in CI
 
 The diff of the profile is only worth a review when the committed profile is the one that the code gives.
