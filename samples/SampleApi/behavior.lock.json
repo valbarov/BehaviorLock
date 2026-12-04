@@ -3,6 +3,7 @@
     "Microsoft.EntityFrameworkCore.Sqlite 11.0.0"
   ],
   "DELETE /orders/{id:int}": [
+    "affected: up to 1 from DELETE FROM \"Orders\" AS \"o\" WHERE \"o\".\"Id\" = ?",
     "caller: anonymous",
     "response: up to 0 bytes",
     "sql: DELETE FROM \"Orders\" AS \"o\" WHERE \"o\".\"Id\" = ?"
@@ -49,6 +50,7 @@
     "sql: SELECT \"p\".\"Id\", \"p\".\"Name\", \"p\".\"Price\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = ? LIMIT ?"
   ],
   "PATCH /users/{id:int}": [
+    "affected: up to 1 from UPDATE \"Users\" SET \"DisplayName\" = ? WHERE \"Id\" = ? RETURNING ?",
     "caller: anonymous",
     "response: up to 0 bytes",
     "rows: up to 1 from UPDATE \"Users\" SET \"DisplayName\" = ? WHERE \"Id\" = ? RETURNING ?",
@@ -63,6 +65,7 @@
     "sql: SELECT * FROM Users WHERE Email = ? AND Password = ?"
   ],
   "POST /orders": [
+    "affected: up to 1 from INSERT INTO \"Orders\" (\"Total\", \"UserId\") VALUES (?) RETURNING \"Id\"",
     "caller: anonymous",
     "http: POST https://payments.example.com",
     "response: up to 100 bytes",
@@ -70,6 +73,7 @@
     "sql: INSERT INTO \"Orders\" (\"Total\", \"UserId\") VALUES (?) RETURNING \"Id\""
   ],
   "POST /products": [
+    "affected: up to 1 from INSERT INTO \"Products\" (\"Name\", \"Price\") VALUES (?) RETURNING \"Id\"",
     "caller: anonymous",
     "response: up to 100 bytes",
     "rows: up to 1 from INSERT INTO \"Products\" (\"Name\", \"Price\") VALUES (?) RETURNING \"Id\"",

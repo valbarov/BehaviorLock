@@ -27,8 +27,9 @@ app.MapGet("/products/search", (string name, DbConnection db) =>
 ```
 
 A command gives the same entries as a command of EF Core: one `sql:` entry, or one `sql-batch:` entry per
-statement when the command has [several statements](#commands-with-several-statements), and one `rows:`
-entry when the command has a reader. The modes, the pending file, the [scopes](#background-jobs) and the
+statement when the command has [several statements](#commands-with-several-statements), one `rows:`
+entry when the command has a reader, and one `affected:` entry when the database gives the number of rows that
+the command changed. The modes, the pending file, the [scopes](#background-jobs) and the
 [SQL dialects](#sql-dialects) work in the same way. An app can use both ways together.
 
 - **A stored procedure is recorded by its name**, for example `sql: procedure dbo.GetOrders`. The guard does
@@ -138,12 +139,18 @@ A normal user gets a 403 from the guard.
 ## Limits
 
 A request can keep the legal shape and still take far too much. A `%` in a search value returns the whole
-table with the same statement. The guard records two numbers for this, and it stops a request that passes them.
+table with the same statement. `UPDATE Orders SET Status = ? WHERE CustomerId = ?` with the id of another
+customer, who has many orders, changes all of them with the same statement. The guard records three numbers
+for this, and it stops a request that passes them.
 
 | Limit | Entry in the profile | When it is checked |
 |---|---|---|
 | The rows that one command returns | `rows: up to 10 from SELECT * FROM Products WHERE Name LIKE ?` | EF Core: when the reader of the command closes. A [guarded connection](#dapper-and-adonet): while the app reads |
+| The rows that one command changes | `affected: up to 1 from DELETE FROM Orders WHERE Id = ?` | Right after the command ran |
 | The size of the response body | `response: up to 1000 bytes` | At each write to the body |
+
+The `affected:` entry has the same key as the `rows:` entry of the command: `from` and the statement shapes.
+The two are separate limits. A command like `INSERT ... RETURNING Id` can have both.
 
 `Learn` mode rounds each number up to 0, 1, 10, 100, 1000 and so on, and it keeps the highest step that it
 saw. So a small change of the test data does not change the profile.
@@ -181,20 +188,47 @@ What a blocked request looks like:
   already run. The guard then throws, and the endpoint cannot use or send the rows. The response is 403 with
   an empty body. On a [guarded connection](#dapper-and-adonet) the guard throws at the first row over the
   limit. The command has started, but the app never reads the rest of its rows.
+- **Changed rows.** The database gives the number only after the command ran, so the write has happened when
+  the guard throws. What stays depends on the transaction:
+  - **In a transaction, the write is undone.** The exception stops the code before the commit, and the
+    transaction is rolled back. EF Core `SaveChanges` uses a transaction when it sends more than one command.
+    `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSqlRaw` and a command on a guarded connection run in a
+    transaction only when the app opened one.
+  - **Without a transaction, the write stays.** The command is committed before the guard knows the number.
+    The guard stops the request and reports the number, but it cannot undo the write. This is also the case
+    for EF Core `SaveChanges` when it sends only one command: EF Core then uses no transaction.
+  - The response is 403 with an empty body, also when EF Core wraps the exception in a `DbUpdateException`.
 - **Response size.** The guard stops the first write that would pass the limit. When nothing was sent yet,
   the response is 403 with an empty body. When a part was sent, the guard closes the connection. The client
   never gets more bytes than the limit.
 
 Things to know:
 
-- **No entry means no limit.** An approved `sql:` line has no row limit until you add a `rows:` line. A
-  profile from an older version has no limits at all.
+- **No entry means no limit.** An approved `sql:` line has no row limit until you add a `rows:` line, and no
+  limit for changed rows until you add an `affected:` line. A profile from an older version has no limits at
+  all. A profile from BehaviorLock 0.3.0 or older has no `affected:` entries. It works as before, and its
+  writes have no limit until you record it again.
 - **The row count is the number of read calls.** It is one higher than the number of rows when the app reads
   to the end. So a query for one row gets the entry `up to 10`.
-- **A command with several statements has one count.** It belongs to all its statements together.
+- **The count of changed rows is the number that the database gives.** It comes from `ExecuteNonQuery`, from
+  `RecordsAffected` of a reader when the reader closes, and on a guarded connection from `ExecuteScalar`.
+  EF Core runs `ExecuteUpdate`, `ExecuteDelete` and `ExecuteSqlRaw` with `ExecuteNonQuery`, and `SaveChanges`
+  with a reader. A command that EF Core runs with `ExecuteScalar` gives no count. Databases can count in
+  different ways, for example the rows that a trigger changes.
+- **-1 means that the count is not known.** A `SELECT` gives -1. SQL Server gives -1 for a command with
+  `SET NOCOUNT ON`, and EF Core starts the commands of `SaveChanges` for SQL Server with it. The guard then
+  records and checks nothing for the command.
+- **A write that changed no row in the tests gets `up to 0`.** In `Enforce` mode the same command may then
+  change no row at all. Record with test data that the command changes, or approve a higher number.
+- **On a guarded connection, `ExecuteScalar` reads its value from a reader of the driver** while the limits
+  are checked. `ExecuteScalar` of the driver does not give the count. The value is the same: the first column
+  of the first row, or null when there is no row.
+- **A command with several statements has one count** of read rows and one count of changed rows. Each belongs
+  to all its statements together.
 - **A row limit does not protect the database.** A blocked command has run. A blocked `INSERT`, `UPDATE` or
   `DELETE` with `RETURNING` has changed the data, unless the app uses a transaction. With EF Core it does not
-  protect the memory of the app either: the rows of a blocked command were in memory.
+  protect the memory of the app either: the rows of a blocked command were in memory. The limit for changed
+  rows protects the database only in a transaction: see **Changed rows** above.
 - **On a guarded connection, a command far over its limit is reported once per step** when it is not blocked.
   A command with the limit 10 that returns 5000 rows gives three reports in `Audit` mode: `up to 100`,
   `up to 1000` and `up to 10000`. With EF Core it gives only the last one. The pending file keeps the highest
@@ -204,7 +238,7 @@ Things to know:
 - **A streaming endpoint has no natural size.** Give it a high limit in the approved file, or its own mode.
 - In `Enforce` mode, a response with a size limit starts at its first write or flush. A call to
   `Response.StartAsync` alone does not send the headers.
-- Set `CheckLimits` to `false` to turn both limits off.
+- Set `CheckLimits` to `false` to turn all three limits off.
 
 ## Commands with several statements
 
@@ -241,6 +275,7 @@ with one statement keeps the kind `sql:`.
   entry is the whole text, so only the same text matches it, and an added statement changes the text.
 - **A stored procedure is one `sql:` entry.**
 - **The `rows:` entry of a command does not change.** It has all the statement shapes of the command, as before.
+  The `affected:` entry of the command has the same key.
 - **When a `sql-batch:` access is blocked and the profile has the same statement as a `sql:` entry**, the log
   line and the exception get a hint. It says that the profile has the statement only as a command of its own.
   The cause can be an injection, or a profile that an older version recorded; see below.
@@ -340,6 +375,7 @@ The name of the scope is its key in the profile, in the place of the endpoint ke
 - **Use a name that no endpoint has.** A scope with the key of an endpoint shares the profile of that endpoint.
 - **Call `Begin` in the method that does the work.** A context that an `async` method sets is not visible
   to its caller. Dispose the scope to end it; the context from before then applies again.
-- A scope has no caller and no response, so it has no `caller:` and no `response:` entry. Row limits work.
+- A scope has no caller and no response, so it has no `caller:` and no `response:` entry. The limits for read
+  rows and for changed rows work. A blocked write in a job without a transaction stays, as in a request.
 - `EndpointCoverage.FindUnprofiled` does not know the scopes. A scope without a profile can touch nothing
   in `Enforce` mode, so a forgotten recording shows itself at the first run.

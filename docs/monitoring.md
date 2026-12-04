@@ -43,7 +43,7 @@ an endpoint stays at zero while it gets its normal traffic.
 | Meter | `BehaviorLock` |
 | Counter | `behaviorlock.violations` |
 | Tag `behaviorlock.endpoint` | The endpoint key or the name of the scope, for example `GET /products/{id}` |
-| Tag `behaviorlock.kind` | The kind of the access: `sql`, `sql-batch`, `http`, `caller`, `rows` or `response` |
+| Tag `behaviorlock.kind` | The kind of the access: `sql`, `sql-batch`, `http`, `caller`, `rows`, `affected` or `response` |
 | Tag `behaviorlock.blocked` | `true` when the access was blocked, `false` when it was only reported |
 
 With OpenTelemetry, add the meter by its name:

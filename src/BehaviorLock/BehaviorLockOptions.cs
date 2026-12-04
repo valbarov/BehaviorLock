@@ -96,8 +96,9 @@ public sealed class BehaviorLockOptions
     public bool CheckAllHttpClients { get; set; } = true;
 
     /// <summary>
-    /// Records and checks the limits of each endpoint: the rows that a SQL statement returns and the size
-    /// of the response body. False means that limits are not recorded and not checked.
+    /// Records and checks the limits of each endpoint: the rows that a SQL command returns, the rows that a
+    /// SQL command changes, and the size of the response body. False means that limits are not recorded and
+    /// not checked.
     /// </summary>
     public bool CheckLimits { get; set; } = true;
 

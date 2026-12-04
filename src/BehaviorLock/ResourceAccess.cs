@@ -18,6 +18,9 @@ public sealed record ResourceAccess(string Kind, string Key)
     /// <summary>The kind of a SQL statement that is one of several statements of its command.</summary>
     internal const string SqlBatchKind = "sql-batch";
 
+    /// <summary>The kind of the limit for the rows that one command changed.</summary>
+    internal const string AffectedKind = "affected";
+
     private static readonly ResourceAccess AnonymousCaller = new(CallerKind, "anonymous");
     private static readonly ResourceAccess CallerWithoutRole = new(CallerKind, "signed in, no role");
 
@@ -62,6 +65,14 @@ public sealed record ResourceAccess(string Kind, string Key)
     /// </summary>
     public static ResourceAccess Rows(string statementShapes, long count) =>
         new("rows", $"from {statementShapes}") { UpTo = count };
+
+    /// <summary>
+    /// The rows that one command changed with these statement shapes: the number that the database gives
+    /// for an <c>INSERT</c>, <c>UPDATE</c> or <c>DELETE</c>. The key is the key of <see cref="Rows"/> for the
+    /// same command. The number is known only after the command ran.
+    /// </summary>
+    public static ResourceAccess Affected(string statementShapes, long count) =>
+        new(AffectedKind, $"from {statementShapes}") { UpTo = count };
 
     /// <summary>The size of the response body of one request.</summary>
     public static ResourceAccess ResponseSize(long bytes) => new("response", "bytes") { UpTo = bytes };

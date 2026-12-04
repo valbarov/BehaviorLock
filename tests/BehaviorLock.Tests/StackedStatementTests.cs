@@ -236,8 +236,13 @@ public sealed class StackedStatementTests : IDisposable
         {
             connection.Execute(Inserts(2), new { name = "Cable" });
 
+            // One command has one number of changed rows: the two inserts give the step 10.
             Assert.Equal(
-                ["sql-batch: INSERT INTO Products (Name, Price) VALUES (?, ?)", "sql-batch: SELECT changes()"],
+                [
+                    "affected: up to 10 from INSERT INTO Products (Name, Price) VALUES (?, ?); SELECT changes()",
+                    "sql-batch: INSERT INTO Products (Name, Price) VALUES (?, ?)",
+                    "sql-batch: SELECT changes()",
+                ],
                 learn.Services.GetRequiredService<EndpointProfile>().ToDictionary()[AdoApi.Job]);
         }
 
@@ -295,6 +300,8 @@ public sealed class StackedStatementTests : IDisposable
         // second statement. So the entries are plain sql entries, as before.
         Assert.Equal(
             [
+                "affected: up to 1 from INSERT INTO \"Products\" (\"Name\", \"Price\") VALUES (?) RETURNING \"Id\"",
+                "affected: up to 1 from UPDATE \"Products\" SET \"Price\" = ? WHERE \"Id\" = ? RETURNING ?",
                 "rows: up to 1 from INSERT INTO \"Products\" (\"Name\", \"Price\") VALUES (?) RETURNING \"Id\"",
                 "rows: up to 1 from UPDATE \"Products\" SET \"Price\" = ? WHERE \"Id\" = ? RETURNING ?",
                 "sql: INSERT INTO \"Products\" (\"Name\", \"Price\") VALUES (?) RETURNING \"Id\"",

@@ -9,6 +9,7 @@ public sealed class LimitTests : IDisposable
 {
     private const string Endpoint = "GET /products";
     private const string Shape = "SELECT * FROM Products";
+    private const string Delete = "DELETE FROM Orders WHERE Id = ?";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("behaviorlock-").FullName;
     private readonly GuardContextAccessor _accessor = new() { Current = new GuardContext(Endpoint) };
@@ -21,7 +22,68 @@ public sealed class LimitTests : IDisposable
     public void A_limit_has_a_readable_form()
     {
         Assert.Equal("rows: up to 100 from SELECT * FROM Products", ResourceAccess.Rows(Shape, 100).ToString());
+        Assert.Equal("affected: up to 10 from DELETE FROM Orders WHERE Id = ?", ResourceAccess.Affected(Delete, 10).ToString());
         Assert.Equal("response: up to 2500 bytes", ResourceAccess.ResponseSize(2500).ToString());
+    }
+
+    [Fact]
+    public void The_changed_rows_of_a_command_are_a_limit_of_their_own()
+    {
+        // The same key as the rows that the app reads, but another kind. One does not allow the other.
+        _profile.Allow(Endpoint, ResourceAccess.Rows(Delete, 100));
+        _profile.Allow(Endpoint, ResourceAccess.Affected(Delete, 1));
+
+        Assert.True(_profile.IsAllowed(Endpoint, ResourceAccess.Affected(Delete, 1)));
+        Assert.False(_profile.IsAllowed(Endpoint, ResourceAccess.Affected(Delete, 2)));
+        Assert.Equal(
+            ["affected: up to 1 from DELETE FROM Orders WHERE Id = ?", "rows: up to 100 from DELETE FROM Orders WHERE Id = ?"],
+            _profile.ToDictionary()[Endpoint]);
+    }
+
+    [Fact]
+    public void The_higher_number_of_changed_rows_stays_when_two_profiles_are_merged()
+    {
+        _profile.Allow(Endpoint, ResourceAccess.Affected(Delete, 10));
+        var approved = new EndpointProfile(new Dictionary<string, string[]>
+        {
+            [Endpoint] = ["affected: up to 1000 from DELETE FROM Orders WHERE Id = ?"],
+        });
+        var lower = new EndpointProfile(new Dictionary<string, string[]>
+        {
+            [Endpoint] = ["affected: up to 1 from DELETE FROM Orders WHERE Id = ?"],
+        });
+
+        Assert.Equal(1, _profile.Merge(approved));
+        Assert.Equal(0, _profile.Merge(lower));
+        Assert.Equal(1000, _profile.LimitOf(Endpoint, ResourceAccess.Affected(Delete, 0)));
+        Assert.Equal(1, _profile.AccessCount);
+    }
+
+    [Fact]
+    public void Learn_and_enforce_mode_treat_the_changed_rows_like_the_rows_that_are_read()
+    {
+        Guard(GuardMode.Learn).Check(ResourceAccess.Affected(Delete, 3));
+        Assert.Equal(["affected: up to 10 from DELETE FROM Orders WHERE Id = ?"], _profile.ToDictionary()[Endpoint]);
+
+        Guard(GuardMode.Enforce).Check(ResourceAccess.Affected(Delete, 10));
+        var exception = Assert.Throws<GuardViolationException>(() => Guard(GuardMode.Enforce).Check(ResourceAccess.Affected(Delete, 11)));
+
+        Assert.Equal(new GuardViolation(Endpoint, ResourceAccess.Affected(Delete, 100), Blocked: true), exception.Violation);
+    }
+
+    [Fact]
+    public void A_number_of_changed_rows_that_is_not_known_is_not_recorded()
+    {
+        var commands = new SqlCommandGuard(Guard(GuardMode.Learn), new SqlNormalizer());
+        var shapes = CommandShapes.ForName(System.Data.CommandType.StoredProcedure, "dbo.Cleanup");
+
+        // -1: a SELECT, or SET NOCOUNT ON in SQL Server. A limit is never below 0, so Enforce mode cannot
+        // block it either.
+        commands.CheckAffected(shapes, -1);
+        Assert.Equal(0, _profile.EndpointCount);
+
+        commands.CheckAffected(shapes, 0);
+        Assert.Equal(["affected: up to 0 from procedure dbo.Cleanup"], _profile.ToDictionary()[Endpoint]);
     }
 
     [Theory]

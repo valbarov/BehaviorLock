@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 namespace BehaviorLock;
 
 /// <summary>
-/// Checks one database command: its statements before it runs, and the number of rows that the app reads
-/// from it. The EF Core interceptor and the guarded ADO.NET connection both use it, so a command gives the
+/// Checks one database command: its statements before it runs, the number of rows that the app reads
+/// from it, and the number of rows that it changed. The EF Core interceptor and the guarded ADO.NET connection both use it, so a command gives the
 /// same profile entries on both ways.
 /// <para>
 /// It keeps the shapes of the command texts that passed, so a text is normalized once and not for every
@@ -26,8 +26,11 @@ internal sealed class SqlCommandGuard(
     /// </summary>
     public bool IsActive => guard.IsActive;
 
-    /// <summary>False when <see cref="BehaviorLockOptions.CheckLimits"/> turns the row limits off.</summary>
-    public bool ChecksRows { get; } = options?.Value.CheckLimits != false;
+    /// <summary>
+    /// False when <see cref="BehaviorLockOptions.CheckLimits"/> turns the limits off: the rows that the app
+    /// reads and the rows that a command changes.
+    /// </summary>
+    public bool ChecksLimits { get; } = options?.Value.CheckLimits != false;
 
     /// <summary>
     /// Checks each statement of a command text. Call it before the command runs.
@@ -80,4 +83,17 @@ internal sealed class SqlCommandGuard(
 
     /// <summary>Checks the number of rows that the app read from a command.</summary>
     public void CheckRows(CommandShapes shapes, long count) => guard.Check(shapes.Rows with { UpTo = count });
+
+    /// <summary>
+    /// Checks the number of rows that a command changed. Call it after the command ran: the database gives the
+    /// number only then. A negative number means that the number is not known, for example for a <c>SELECT</c>,
+    /// or in SQL Server with <c>SET NOCOUNT ON</c>. Nothing is recorded or checked then.
+    /// </summary>
+    public void CheckAffected(CommandShapes shapes, long count)
+    {
+        if (count >= 0 && ChecksLimits)
+        {
+            guard.Check(shapes.Affected with { UpTo = count });
+        }
+    }
 }

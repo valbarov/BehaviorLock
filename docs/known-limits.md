@@ -9,6 +9,15 @@ Back to the [overview](../README.md#documentation).
   tests. See [Callers](checks.md#callers) and [Limits](checks.md#limits).
 - **A row limit works after the command has run.** With EF Core it also works only after the app has read
   all the rows. See [Limits](checks.md#limits).
+- **A limit for changed rows cannot undo a write without a transaction.** The database gives the number only
+  after the command ran. In a transaction the exception makes the app or EF Core roll back. A command in
+  auto-commit mode is committed already: the guard stops the request and reports it, but the rows stay
+  changed. `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSqlRaw`, plain ADO.NET and Dapper use a transaction only when
+  the app opens one, and EF Core `SaveChanges` uses none when it sends only one command. See
+  [Limits](checks.md#limits).
+- **Some writes give no count of changed rows.** SQL Server gives none with `SET NOCOUNT ON`, which EF Core
+  uses for `SaveChanges`. A command that EF Core runs with `ExecuteScalar` gives none either. Such a write
+  has no limit. A write inside a stored procedure counts only as far as the database reports it.
 - **Only EF Core, guarded ADO.NET connections and `HttpClient` are covered.** Raw sockets, file access and
   process start are not checked. A few HTTP clients are not covered either; see [Outbound calls](checks.md#outbound-calls).
 - **Dapper and plain ADO.NET are checked only on a guarded connection.** A connection that the app creates

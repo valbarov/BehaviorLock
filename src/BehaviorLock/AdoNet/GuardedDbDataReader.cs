@@ -15,6 +15,10 @@ namespace BehaviorLock;
 /// every row. A command that returns too many rows is so stopped at the first row over its limit,
 /// before the app has read the rest.
 /// </para>
+/// <para>
+/// When the reader closes, it also gives the number of rows that the command changed, for example with
+/// <c>INSERT ... RETURNING</c>.
+/// </para>
 /// </summary>
 internal sealed class GuardedDbDataReader(DbDataReader inner, SqlCommandGuard commands, CommandShapes shapes)
     : DbDataReader, IDbColumnSchemaGenerator
@@ -23,6 +27,9 @@ internal sealed class GuardedDbDataReader(DbDataReader inner, SqlCommandGuard co
 
     // The highest number that the guard was asked for and let pass. Minus one: not asked yet.
     private long _checkedUpTo = -1;
+
+    // True when the number of changed rows was checked, or when the command was blocked before.
+    private bool _ended;
 
     public override int Depth => inner.Depth;
 
@@ -181,11 +188,19 @@ internal sealed class GuardedDbDataReader(DbDataReader inner, SqlCommandGuard co
     }
 
     // A reader that the app never read from still gives its number, zero, like with EF Core.
+    // The number of changed rows is complete only when the reader of the driver is closed: closing runs the
+    // rest of the command.
     private void CheckAtTheEnd()
     {
         if (_checkedUpTo < 0)
         {
             Check();
+        }
+
+        if (!_ended)
+        {
+            _ended = true;
+            commands.CheckAffected(shapes, inner.RecordsAffected);
         }
     }
 
@@ -193,6 +208,15 @@ internal sealed class GuardedDbDataReader(DbDataReader inner, SqlCommandGuard co
     {
         // Set before the call: a blocked command must throw once, and not again when the reader closes.
         _checkedUpTo = (shapes.Rows with { UpTo = _count }).RoundedUp().UpTo ?? _count;
-        commands.CheckRows(shapes, _count);
+        try
+        {
+            commands.CheckRows(shapes, _count);
+        }
+        catch (GuardViolationException)
+        {
+            // The command is blocked already. The dispose of the reader must not throw a second time.
+            _ended = true;
+            throw;
+        }
     }
 }

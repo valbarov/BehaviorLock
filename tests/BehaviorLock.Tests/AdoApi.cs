@@ -156,6 +156,10 @@ public sealed class AdoApi : IAsyncDisposable
             return changed;
         });
 
+        // Weakness: the caller chooses the filter, so one request can change every product with the legal shape.
+        app.MapPost("/dapper/products/discount", async (string name, DbConnection db) =>
+            await db.ExecuteAsync("UPDATE Products SET Price = Price / 2 WHERE Name LIKE @name", new { name }));
+
         app.MapGet("/source/count", async (DbDataSource source) =>
         {
             await using var command = source.CreateCommand("SELECT COUNT(*) FROM Users");
@@ -181,6 +185,7 @@ public sealed class AdoProfile : IAsyncLifetime
         }
 
         (await api.Client.PostAsync("/dapper/products/2/name?name=Lamp", null)).EnsureSuccessStatusCode();
+        (await api.Client.PostAsync("/dapper/products/discount?name=Lap%25", null)).EnsureSuccessStatusCode();
     }
 
     public Task DisposeAsync()
