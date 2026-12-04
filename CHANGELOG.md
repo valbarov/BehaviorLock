@@ -49,6 +49,18 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 - **A quote inside a name in brackets starts no string.** In SQL Server and SQLite, `[Customer's Name]` is a
   name. Before, the normalizer read a string from the quote on, so it replaced the rest of the statement by
   `?`, also an injection in it. Now the name stays in the shape as it is.
+- **A stacked injection can no longer add a statement that the endpoint runs elsewhere.** Before, each
+  statement of a command was checked alone against all `sql:` entries of the endpoint. So an injection into a
+  single query, like `5; DELETE FROM Orders WHERE Id = 7`, passed when the endpoint also ran
+  `DELETE FROM Orders WHERE Id = ?` as a command of its own, with values that the attacker chose. Now each
+  statement of a command with several statements is a `sql-batch:` access, and a command with one statement
+  stays a `sql:` access. The query of the example is then a `sql-batch:` access that the profile does not
+  have, and the command is blocked before it runs. In the same way, a statement that the profile has only as
+  a part of such a command cannot run alone. An injection into a command that has several statements already
+  can still add any statement with a `sql-batch:` entry of the endpoint; see [Known limits](docs/known-limits.md).
+  The new method `ResourceAccess.SqlBatch` gives such an access. The new property `GuardViolation.Hint` has a
+  hint for some violations, and the log line and the exception message show it. See
+  [Commands with several statements](docs/checks.md#commands-with-several-statements).
 
 ### Changed
 
@@ -74,6 +86,17 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 - **A profile that was recorded with conventional MVC routes must be recorded again.** Its old keys match no
   endpoint now, so `Enforce` mode blocks the accesses of these actions. An entry of such an action in the
   approved file needs the new key too; change it by hand. The keys of attribute routes and minimal APIs do not change.
+
+- **The statements of a command with several statements have the new kind `sql-batch:`, so a profile with such
+  commands must be recorded again.** A profile from version 0.3.0 or older has these statements as `sql:`
+  entries. `Enforce` mode now blocks such a command until the profile is recorded again, and `Audit` mode
+  reports it. Examples are the saves of EF Core with SQL Server, which have `SET NOCOUNT ON;` in them, a
+  `QueryMultiple` of Dapper, and `INSERT ...; SELECT changes()` with SQLite. When the blocked statement is in
+  the profile as a `sql:` entry, the log line and the exception say that the profile has it only as a command
+  of its own, and that the cause is an injection or an old profile, which must be recorded again. An entry of
+  such a command in the approved file needs the kind `sql-batch:`; change it by hand. Commands with one
+  statement keep their `sql:` entries, and the `rows:` entries do not change. EF Core with SQLite sends one
+  statement per command, so its entries do not change either.
 
 ## [0.3.0] - 2026-11-29
 

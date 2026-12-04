@@ -5,7 +5,10 @@ using System.Data.Common;
 namespace BehaviorLock;
 
 /// <summary>The accesses of one command text, ready for the guard.</summary>
-/// <param name="Statements">One <c>sql</c> access per statement of the command.</param>
+/// <param name="Statements">
+/// One access per statement of the command: <c>sql</c> when the command has one statement,
+/// <c>sql-batch</c> when it has several.
+/// </param>
 /// <param name="Rows">The <c>rows</c> limit of the command, without a real number.</param>
 internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess Rows)
 {
@@ -70,7 +73,13 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
         // so the number of statements is not part of the key.
         var shapes = statements.Count == 1 ? statements[0] : string.Join("; ", statements.Distinct());
 
-        return new CommandShapes([.. statements.Select(ResourceAccess.Sql)], ResourceAccess.Rows(shapes, 0));
+        // A command with several statements gives a sql-batch access for each of them, also when they are
+        // equal. So an injection that adds a statement to a single query, even a statement that the endpoint
+        // runs as a command of its own, gives a command that the profile does not have. A command that is not
+        // normalized is one statement: its entry is the whole text, and only the same text matches it.
+        Func<string, ResourceAccess> access = statements.Count == 1 ? ResourceAccess.Sql : ResourceAccess.SqlBatch;
+
+        return new CommandShapes([.. statements.Select(access)], ResourceAccess.Rows(shapes, 0));
     }
 
     /// <summary>

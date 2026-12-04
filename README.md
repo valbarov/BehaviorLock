@@ -33,6 +33,7 @@ An access is one of:
 | Kind | What is recorded | Example |
 |---|---|---|
 | `sql` | The statement shape: the SQL text with all literals and parameters replaced by `?` | `SELECT * FROM Products WHERE Name LIKE ?` |
+| `sql-batch` | The shape of one statement of a command with several statements. See [Commands with several statements](docs/checks.md#commands-with-several-statements) | `SET NOCOUNT ON` |
 | `http` | Method, scheme, host and port of an outbound call, also of each redirect hop. See [Outbound calls](docs/checks.md#outbound-calls) | `GET https://hooks.example.com` |
 | `caller` | The kind of caller: anonymous, or signed in with a list of roles and of chosen claims. See [Callers](docs/checks.md#callers) | `signed in, role admin` |
 | `redis` | The method of the Redis client and the shape of each key. It needs the package `BehaviorLock.StackExchangeRedis`. See [Redis](docs/redis.md) | `StringGet user:?:cart` |

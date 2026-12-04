@@ -12,6 +12,12 @@ public sealed record ResourceAccess(string Kind, string Key)
     /// <summary>The kind of an access that says who called the endpoint.</summary>
     internal const string CallerKind = "caller";
 
+    /// <summary>The kind of a SQL statement that is the only statement of its command.</summary>
+    internal const string SqlKind = "sql";
+
+    /// <summary>The kind of a SQL statement that is one of several statements of its command.</summary>
+    internal const string SqlBatchKind = "sql-batch";
+
     private static readonly ResourceAccess AnonymousCaller = new(CallerKind, "anonymous");
     private static readonly ResourceAccess CallerWithoutRole = new(CallerKind, "signed in, no role");
 
@@ -30,8 +36,19 @@ public sealed record ResourceAccess(string Kind, string Key)
     /// </summary>
     internal bool OnlyCheckedWhenRecorded => UpTo is not null || Kind == CallerKind;
 
-    /// <summary>One SQL statement, reduced to its shape; see <see cref="ISqlNormalizer"/>.</summary>
-    public static ResourceAccess Sql(string statementShape) => new("sql", statementShape);
+    /// <summary>
+    /// The SQL statement of a command that has only this one statement, reduced to its shape;
+    /// see <see cref="ISqlNormalizer"/>. A stored procedure and a command that is not normalized are one
+    /// statement too.
+    /// </summary>
+    public static ResourceAccess Sql(string statementShape) => new(SqlKind, statementShape);
+
+    /// <summary>
+    /// One SQL statement of a command with several statements, reduced to its shape. It has its own kind, so a
+    /// statement that the profile has only as a command of its own cannot be part of such a command. An
+    /// injection that adds a statement to a single query then changes the kind of the query, and it is blocked.
+    /// </summary>
+    public static ResourceAccess SqlBatch(string statementShape) => new(SqlBatchKind, statementShape);
 
     /// <summary>
     /// One outbound HTTP call. The authority is scheme, host and port, for example
@@ -165,6 +182,12 @@ public sealed record GuardViolation(string Endpoint, ResourceAccess Access, bool
     /// Null for an access in a guard scope, which has no request.
     /// </summary>
     public string? RequestId { get; init; }
+
+    /// <summary>
+    /// A short text that can help to find the cause, or null. For example, a statement of a command with
+    /// several statements gets one when the profile has the statement only as a command of its own.
+    /// </summary>
+    public string? Hint { get; init; }
 }
 
 /// <summary>
@@ -172,7 +195,8 @@ public sealed record GuardViolation(string Endpoint, ResourceAccess Access, bool
 /// In a guard scope there is no response, so the code of the scope gets it.
 /// </summary>
 public sealed class GuardViolationException(GuardViolation violation)
-    : Exception($"BehaviorLock blocked '{violation.Access}' for endpoint '{violation.Endpoint}'.")
+    : Exception($"BehaviorLock blocked '{violation.Access}' for endpoint '{violation.Endpoint}'."
+        + (violation.Hint is null ? "" : $" {violation.Hint}"))
 {
     /// <summary>The access that was blocked, and its endpoint or scope.</summary>
     public GuardViolation Violation { get; } = violation;

@@ -74,6 +74,12 @@ Back to the [overview](../README.md#documentation).
   driver that binds by position: give the dialect yourself.
 - **A `?` in the text stays `?`.** In PostgreSQL `?`, `?|` and `?&` are JSON operators, and in the shape they
   look like a placeholder. One `?` alone in the place of a value is not valid SQL there.
+- **An injection into a command with several statements can add a statement of the same kind.** A statement
+  that the endpoint runs only as a command of its own cannot be added to a command; see
+  [Commands with several statements](checks.md#commands-with-several-statements). But when the endpoint has
+  a legal command with several statements and an injection weakness in it, the injection can add any
+  statement that has a `sql-batch:` entry of the endpoint, with its own values. It can also repeat a statement
+  of the command. Use parameters, and keep such commands free of text from users.
 - **A command that is not normalized contains its values.** They can appear in the log and in the pending file.
 - **Each length of a list with literals is its own shape.** Use parameters for lists.
 - **The database check compares the provider and its version only.** It does not see the version of the

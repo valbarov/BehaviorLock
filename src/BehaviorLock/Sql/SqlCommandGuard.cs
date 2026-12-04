@@ -32,6 +32,8 @@ internal sealed class SqlCommandGuard(
     /// <summary>
     /// Checks each statement of a command text. Call it before the command runs.
     /// Throws <see cref="GuardViolationException"/> when a statement must be blocked.
+    /// The statements of a command with several statements are <c>sql-batch</c> accesses, so each of them must
+    /// be in the profile as a part of such a command; see <see cref="ResourceAccess.SqlBatch"/>.
     /// The parameters of the command say which names in the text are parameters; see <see cref="CommandShapes.For"/>.
     /// </summary>
     public CommandShapes Check(string sql, SqlDialect dialect, DbParameterCollection parameters)
