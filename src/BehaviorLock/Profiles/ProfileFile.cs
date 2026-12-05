@@ -30,7 +30,8 @@ internal static partial class ProfileFile
     /// 2: the key <c>$format</c>. The statements of a command with several statements are <c>sql-batch:</c>
     /// entries, not <c>sql:</c> entries. A command that changes rows has an <c>affected:</c> limit. The key of an
     /// action of a conventional MVC route names the controller and the action. Some SQL shapes changed:
-    /// <c>$name</c>, <c>:name</c>, money, and names in brackets. The pending file can have <c>$dropped</c>.
+    /// <c>$name</c>, <c>:name</c>, money, and names in brackets. The rows of a multi-row insert of EF Core, which
+    /// end with their positions, are one row. The pending file can have <c>$dropped</c>.
     /// </description></item>
     /// </list>
     /// Every format must keep each key of the file a list of strings. So an older version can still read a

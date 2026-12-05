@@ -83,16 +83,15 @@ public sealed class RealDatabaseSqlServerEfCoreTests : IDisposable
     });
 
     /// <summary>
-    /// This test shows a problem, not the wanted behavior. EF Core inserts two or more rows with one <c>MERGE</c>.
-    /// Each row of its <c>VALUES</c> list ends with the position of the row as a number, for example
-    /// <c>(@p0, @p1, 0)</c>. So the list is not a list of parameters, and each number of rows gives its own shape.
-    /// A legal save with another number of new rows than in the recording is blocked.
+    /// EF Core inserts two or more rows with one <c>MERGE</c>. Each row of its <c>VALUES</c> list ends with the
+    /// position of the row as a number, for example <c>(@p0, @p1, 0)</c>. The normalizer joins such rows into one
+    /// row, <c>(?, ?, 0)</c>, so a legal save with another number of new rows than in the recording passes.
     /// </summary>
     [RealDatabaseTheory(RealDatabaseTests.SqlServerVariable)]
     [InlineData(2, 3)]
     [InlineData(3, 2)]
     [InlineData(5, 7)]
-    public Task A_save_with_another_number_of_new_rows_is_blocked_because_the_merge_has_the_number_in_its_shape(
+    public Task A_save_with_another_number_of_new_rows_passes_because_the_rows_of_the_merge_are_joined(
         int recorded, int later) => WithTable(async () =>
     {
         await using (var learning = await SqlServerShop.StartAsync(GuardMode.Learn, ProfilePath))
@@ -101,18 +100,15 @@ public sealed class RealDatabaseSqlServerEfCoreTests : IDisposable
         }
 
         var merge = Assert.Single(Entries(), entry => entry.StartsWith($"sql-batch: MERGE [{Table}]", StringComparison.Ordinal));
-        Assert.Equal(recorded, Regex.Count(merge, @"\(\?, \?, \?\)"));
+        Assert.Contains("USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position)", merge, StringComparison.Ordinal);
+        Assert.Single(Entries(), entry => entry.StartsWith("rows:", StringComparison.Ordinal) && entry.Contains("MERGE [", StringComparison.Ordinal));
 
         await using var api = await SqlServerShop.StartAsync(GuardMode.Enforce, ProfilePath);
         Assert.Equal(recorded, await api.InJob(db => Add(db, recorded)));
-        var violation = await Blocked(() => api.InJob(db => Add(db, later)));
+        Assert.Equal(later, await api.InJob(db => Add(db, later)));
 
-        Assert.Equal(ResourceAccess.SqlBatchKind, violation.Access.Kind);
-        Assert.StartsWith($"MERGE [{Table}]", violation.Access.Key, StringComparison.Ordinal);
-        Assert.Equal(later, Regex.Count(violation.Access.Key, @"\(\?, \?, \?\)"));
-
-        // The guard checks the statements before the command runs, so no row of the blocked save is in the table.
-        Assert.Equal(2 * recorded, await Count("1 = 1"));
+        Assert.Empty(api.Violations.Items);
+        Assert.Equal((2 * recorded) + later, await Count("1 = 1"));
     });
 
     [RealDatabaseFact(RealDatabaseTests.SqlServerVariable)]
@@ -151,7 +147,7 @@ public sealed class RealDatabaseSqlServerEfCoreTests : IDisposable
         var violation = await Blocked(() => api.InJob(db => Add(db, 1)));
         Assert.Equal("rows", violation.Access.Kind);
 
-        // One INSERT needs no transaction: EF Core sends SET IMPLICIT_TRANSACTIONS OFF and commits at once.
+        // One statement needs no transaction: EF Core sends SET IMPLICIT_TRANSACTIONS OFF and commits at once.
         // So the row stays. The guard only stops the code that called SaveChanges.
         Assert.Equal(2, await Count("1 = 1"));
     });

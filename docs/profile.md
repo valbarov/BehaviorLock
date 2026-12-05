@@ -187,14 +187,18 @@ Things to know:
 - **The recording must give the same profile each time.** Use fixed test data. The limits help here: the
   profile keeps them rounded up to 10, 100, 1000 and so on.
 - **A new version of the database provider changes the profile.** The `$database` entry has the version, and
-  the SQL can change too. The check then fails, and that is wanted: record again and commit.
+  the SQL can change too. The check then fails, and that is wanted: record again and commit. For example,
+  with SQL Server EF Core 11 starts `ExecuteUpdate` and `ExecuteDelete` with `SET NOCOUNT OFF;`. So a profile
+  from EF Core 10 has a `sql:` entry for such a command, and a profile from EF Core 11 has `sql-batch:` entries.
+  A profile from one major version blocks these commands of the other one in `Enforce` mode.
 - **A new version of BehaviorLock can change the entries too.** The [changelog](../CHANGELOG.md) lists each
   such change. For example, a profile from version 0.3.0 or older has the statements of a command with several
   statements as `sql:` entries. Now they are `sql-batch:` entries, so `Enforce` mode blocks such a command
   until the profile is recorded again. See
   [Commands with several statements](checks.md#commands-with-several-statements). A new recording also adds
   an `affected:` entry for each command that changes rows. A profile without these entries still works; its
-  writes have no limit then. See [Limits](checks.md#limits).
+  writes have no limit then. See [Limits](checks.md#limits). A save of several new rows with SQL Server
+  has one new `MERGE` entry in place of one entry per number of rows.
 - **Record with one target framework.** A test project with several target frameworks runs once for each,
   and each run can use another provider version. Let only one of them write the committed file.
 

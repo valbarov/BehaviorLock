@@ -191,12 +191,15 @@ What a blocked request looks like:
 - **Changed rows.** The database gives the number only after the command ran, so the write has happened when
   the guard throws. What stays depends on the transaction:
   - **In a transaction, the write is undone.** The exception stops the code before the commit, and the
-    transaction is rolled back. EF Core `SaveChanges` uses a transaction when it sends more than one command.
+    transaction is rolled back. EF Core `SaveChanges` uses a transaction when it sends several commands, or
+    one command with several statements that change rows, for example an `UPDATE` and an `INSERT`.
     `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSqlRaw` and a command on a guarded connection run in a
     transaction only when the app opened one.
   - **Without a transaction, the write stays.** The command is committed before the guard knows the number.
     The guard stops the request and reports the number, but it cannot undo the write. This is also the case
-    for EF Core `SaveChanges` when it sends only one command: EF Core then uses no transaction.
+    for EF Core `SaveChanges` when it sends one command with one statement that changes rows: EF Core then
+    uses no transaction. Such a statement can change many rows. With SQL Server, the new rows of one table
+    are one `MERGE`.
   - The response is 403 with an empty body, also when EF Core wraps the exception in a `DbUpdateException`.
 - **Response size.** The guard stops the first write that would pass the limit. When nothing was sent yet,
   the response is 403 with an empty body. When a part was sent, the guard closes the connection. The client
@@ -267,6 +270,12 @@ with one statement keeps the kind `sql:`.
 - **The number and the order of the statements do not matter.** Each statement of the command must have a
   `sql-batch:` entry, and that is all. A batch of the data can have more or fewer statements than the
   recording: a recording with two equal `INSERT` statements also allows five of them.
+- **The number of new rows of an EF Core save does not change its shape.** With SQL Server, EF Core inserts
+  two or more new rows of a table with one `MERGE`, and the guard joins its rows; see
+  [SQL dialects](#sql-dialects). But one new row is a plain `INSERT`, with another shape. For a table with a
+  trigger, EF Core sends an `INSERT` and a `SELECT` for each of up to three new rows, and a `MERGE` from four
+  rows on. So record a save of one row and a save of several rows, and for a table with a trigger also a save
+  of four rows or more.
 - **What counts as a statement:** the text between two `;`. A `;` inside a string, a comment or a name in
   quotes or brackets does not end a statement. An empty statement does not count, so `SELECT 1;` is one
   statement. A comment after the last `;` is a statement of its own. Equal statements count one by one, so
@@ -337,6 +346,18 @@ Two more rules close other ways to keep the shape:
 - Only a list of parameters is reduced to one placeholder: `IN (@a, @b, @c)` becomes `IN (?)`. A list with a
   literal keeps its length, because an injection could add a value or a whole `VALUES` row. Money in SQL
   Server, like `$12`, is a literal here.
+- One kind of list with literals becomes one row: the rows that EF Core sends to insert several new rows
+  with one `MERGE`. Each of these rows ends with its position, so `VALUES (@p0, @p1, 0), (@p2, @p3, 1)`
+  becomes `VALUES (?, ?, 0)`. The rows are joined only when all of this is true:
+  - The list comes right after `VALUES` and has two rows or more.
+  - Each row has the same number of parameters and then one whole number. The numbers are 0, 1, 2 and so
+    on, in this order.
+  - Each parameter has a plain name like `@p0`, and the command has this name only once.
+  - The command has a parameter of each name. If not, the command is not normalized.
+
+  An injection into a position cannot add a row of this form with a parameter of the command, because the
+  name is then in the command twice. A literal is always `?` in a shape, so the `0` of the joined row comes
+  from no other text.
 - Letters directly after a number are not part of the number: `1OR` becomes `?OR`.
 
 ## Background jobs
