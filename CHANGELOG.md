@@ -9,6 +9,13 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
+This version closes ways around the guard and makes the profile more exact. Record the profile again after
+the update: a command with several statements now has `sql-batch:` entries, a command that changes rows has an
+`affected:` limit, some SQL shapes changed, and an action of a conventional MVC route has a new key. Read
+**Changed** before you update an app that runs in `Enforce` mode.
+
 ### Added
 
 - **Build provenance for the packages.** The release workflow now attests the build provenance of each package
@@ -68,7 +75,7 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   each number of rows had its own shape, and `Enforce` mode blocked an order with three items when the tests
   recorded one with two. The `rows:` limit of each number of rows was a separate entry too. Now such rows
   become one row, `VALUES (?, ?, 0)`, so the statement and its limits have one entry for any number of new
-  rows. This is also in version 0.3.0. The rows are joined only when the list comes right after `VALUES`,
+  rows. Version 0.3.0 has this problem too. The rows are joined only when the list comes right after `VALUES`,
   each row has the same number of parameters and then its position, the positions are 0, 1, 2 and so on,
   and each parameter is a plain name that the command has only once. The command must have a parameter of
   each such name; if not, it is not normalized. So an injection into a position cannot add a row with the
@@ -314,7 +321,8 @@ The first public preview, for .NET 10 with EF Core 10 and for .NET 11 with EF Co
   `IGuardModeMetadata`.
 - `EndpointCoverage.FindUnprofiled` finds the endpoints that have no profile, for a test that fails the build.
 
-[Unreleased]: https://github.com/valbarov/BehaviorLock/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/valbarov/BehaviorLock/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/valbarov/BehaviorLock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/valbarov/BehaviorLock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/valbarov/BehaviorLock/compare/v0.1.0-preview.1...v0.2.0
 [0.1.0-preview.1]: https://github.com/valbarov/BehaviorLock/releases/tag/v0.1.0-preview.1

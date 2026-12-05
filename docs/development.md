@@ -116,8 +116,8 @@ A version tag on that commit publishes the packages `BehaviorLock`, `BehaviorLoc
 the version from step 1. A version with a suffix, for example `v1.2.3-preview.1`, becomes a prerelease:
 
 ```
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 The release workflow publishes nothing when the tagged commit is not on `main`, or when the CI workflow has no
@@ -129,7 +129,7 @@ that this workflow built the file from the tagged commit. To check a file that y
 GitHub release:
 
 ```
-gh attestation verify BehaviorLock.0.3.0.nupkg --repo valbarov/BehaviorLock
+gh attestation verify BehaviorLock.0.4.0.nupkg --repo valbarov/BehaviorLock
 ```
 
 nuget.org adds its own signature to each package, so a package from nuget.org is not the same file. Check the
