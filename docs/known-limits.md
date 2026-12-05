@@ -69,11 +69,12 @@ Back to the [overview](../README.md#documentation).
   of the profile into an allowlist for the network. It covers raw sockets, native code and code execution,
   but only per app and not per endpoint. See [An egress allowlist for the network](egress.md).
 - **The SQL normalizer is a small scanner, not a parser.** It has rules for SQLite, SQL Server, PostgreSQL and
-  MySQL; see [SQL dialects](checks.md#sql-dialects). The rules for MySQL 8.4 and PostgreSQL 17 were compared with real
-  servers, with random commands. The rules for SQL Server come from its documentation and are tested with
-  SQL text only. A random test finds many errors, but it does not prove that there are none. The rules for
-  parameters, `$` and names in brackets come from the documentation of the databases and from Npgsql 10.
-  They were tested with SQLite, but not yet with real SQL Server, PostgreSQL or MySQL servers.
+  MySQL; see [SQL dialects](checks.md#sql-dialects). CI compares the rules for MySQL 8.4, PostgreSQL 17 and
+  SQL Server 2022 with real servers, with random commands. A random test finds many errors, but it does not
+  prove that there are none. The rules for parameters, `$` and names in brackets come from the documentation of
+  the databases and from Npgsql 10. For SQL Server, CI also runs them on the real server with SqlClient:
+  `$IDENTITY`, money such as `$5`, `:name`, `@name`, and names in brackets with a quote or `]]`. For PostgreSQL
+  and MySQL they were tested with SQLite, but not yet with real servers.
 - **MySQL text in double quotes is never normalized.** MySQL reads `"..."` as a string or as a name, and that
   depends on a setting. The guard keeps it as it is, so each value gives its own shape. Use single quotes.
 - **An injection can name a parameter of the command.** `@p0` or `$1` becomes `?` also when an attacker wrote

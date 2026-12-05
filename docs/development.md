@@ -28,34 +28,46 @@ The test run for .NET 11 rewrites `samples/SampleApi/behavior.lock.json`. A diff
 means the behavior of an endpoint changed. The test run for .NET 10 records its own profile next to the test
 assembly, because the profile holds the version of the database provider.
 
-### Tests against real MySQL and PostgreSQL servers
+### Tests against real MySQL, PostgreSQL and SQL Server servers
 
 [`RealDatabaseTests`](../tests/BehaviorLock.Tests/RealDatabaseTests.cs) compares the SQL normalizer with real
 servers. It builds thousands of commands from random pieces, runs each one, and counts the rows. A command
 that returns every row ran injected code, so its shape must differ from the legal shape. The tests cover
-MySQL with and without `NO_BACKSLASH_ESCAPES` and `ANSI_QUOTES`, and PostgreSQL with
-`standard_conforming_strings` on and off.
+MySQL with and without `NO_BACKSLASH_ESCAPES` and `ANSI_QUOTES`, PostgreSQL with
+`standard_conforming_strings` on and off, and SQL Server with `QUOTED_IDENTIFIER` on and off.
 
 [`RealDatabaseAdoNetTests`](../tests/BehaviorLock.Tests/RealDatabaseAdoNetTests.cs) runs Dapper and plain
 ADO.NET on a guarded connection of the real drivers, Npgsql and MySqlConnector.
 
-These tests are skipped unless the connection strings are set. Start two test servers, with Docker or with `wslc`:
+[`RealDatabaseSqlServerTests`](../tests/BehaviorLock.Tests/RealDatabaseSqlServerTests.cs) runs the SQL Server
+rules of the normalizer on the server with SqlClient, and checks stacked statements and the limit for changed
+rows on a guarded connection. [`RealDatabaseSqlServerEfCoreTests`](../tests/BehaviorLock.Tests/RealDatabaseSqlServerEfCoreTests.cs)
+does the same with the EF Core provider of SQL Server: what EF Core sends for `SaveChanges`, `ExecuteUpdate`
+and `ExecuteDelete`, and what the server says about the changed rows.
+
+These tests are skipped unless the connection strings are set. Start three test servers, with Docker or with `wslc`:
 
 ```
 docker run -d --rm --name behaviorlock-mysql -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=guard -p 33306:3306 mysql:8.4
 docker run -d --rm --name behaviorlock-postgres -e POSTGRES_PASSWORD=test -e POSTGRES_DB=guard -p 35432:5432 postgres:17
+docker run -d --rm --name behaviorlock-sqlserver -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Guard-test-1 -p 31433:1433 mcr.microsoft.com/mssql/server:2022-latest
 ```
 
-Then set the variables and run the tests:
+SQL Server needs some seconds before it takes connections. Then set the variables and run the tests:
 
 ```
 BEHAVIORLOCK_TEST_MYSQL="Server=127.0.0.1;Port=33306;User ID=root;Password=test;Database=guard;AllowUserVariables=true"
 BEHAVIORLOCK_TEST_POSTGRES="Host=127.0.0.1;Port=35432;Username=postgres;Password=test;Database=guard"
+BEHAVIORLOCK_TEST_SQLSERVER="Server=127.0.0.1,31433;User ID=sa;Password=Guard-test-1;Database=master;TrustServerCertificate=True"
 dotnet test --filter "FullyQualifiedName~RealDatabase"
 ```
 
+The test server of SQL Server makes its own certificate, so `TrustServerCertificate=True` turns off the check of
+the certificate. Use it only for a test server.
+
 The tests drop and create a table with the name `Users`, and tables whose name starts with `guarded_`.
-So use them only with a test database.
+So use them only with a test database. The SQL Server tests use `master`, because the image has no other
+database; the random test there uses a temporary table.
 
 ### Tests against a real Redis server
 
