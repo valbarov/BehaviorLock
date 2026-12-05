@@ -1,1 +1,4 @@
 * text=auto
+
+# The command texts in this file are raw strings that tests compare with texts that have LF line ends.
+tests/BehaviorLock.Tests/EfCoreSqlServerCommands.cs text eol=lf

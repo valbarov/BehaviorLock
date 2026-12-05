@@ -4,8 +4,8 @@ namespace BehaviorLock.Tests;
 /// Command texts that EF Core sends for SQL Server. A fake connection took them from the providers
 /// Microsoft.EntityFrameworkCore.SqlServer 10.0.15 and 11.0.0: see <see cref="FakeSqlServerConnection"/>.
 /// <c>SaveChanges</c> sends the same text with both versions. Only <c>ExecuteUpdate</c> and <c>ExecuteDelete</c>
-/// differ. The tables are the ones of <see cref="FakeShopDb"/>. On Windows the lines end with CR LF; the shape
-/// does not depend on it.
+/// differ. The tables are the ones of <see cref="FakeShopDb"/>. The lines of the texts end with LF, like the ones of
+/// the fake connection, so <c>.gitattributes</c> keeps LF in this file on every system.
 /// </summary>
 internal static class EfCoreSqlServerCommands
 {

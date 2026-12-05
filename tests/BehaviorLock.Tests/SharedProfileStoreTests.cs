@@ -156,6 +156,9 @@ public sealed class SharedProfileStoreTests : IDisposable
             Store().Save(recording);
         }
 
+        // A slow machine can finish the saves before the first read passes. A read of the last file still counts.
+        SpinWait.SpinUntil(() => Volatile.Read(ref reads) > 0, TimeSpan.FromSeconds(10));
+
         await stop.CancelAsync();
         await reader;
 
