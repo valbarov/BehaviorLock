@@ -131,19 +131,23 @@ public sealed class StackedStatementTests : IDisposable
     [Fact]
     public void A_recorded_command_with_several_statements_passes_with_another_number_of_equal_statements()
     {
-        // In the form that EF Core gives for SQL Server: the number of INSERT statements depends on the data.
-        const string Insert = "INSERT INTO [Products] ([Name], [Price]) OUTPUT INSERTED.[Id] VALUES (?)";
+        // What EF Core sends for SQL Server for up to three new rows of a table with a trigger: an INSERT and a SELECT
+        // for each row, so the number of statements depends on the data. For more rows, and for other tables, it
+        // sends one MERGE for all new rows; see EfCoreMergeRowsTests.
         var profile = new EndpointProfile();
         var learn = Commands(GuardMode.Learn, profile);
-        learn.Check(SqlServerBatch(2), SqlDialect.SqlServer, NoParameters);
+        learn.Check(EfCoreSqlServerCommands.Trigger2, SqlDialect.SqlServer, NoParameters);
 
         Assert.Equal(
-            [$"sql-batch: {Insert}", "sql-batch: SET IMPLICIT_TRANSACTIONS OFF", "sql-batch: SET NOCOUNT ON"],
+            [
+                "sql-batch: INSERT INTO [Logged] ([Name]) VALUES (?)",
+                "sql-batch: SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()",
+                "sql-batch: SET NOCOUNT ON",
+            ],
             profile.ToDictionary()[Endpoint]);
 
         var enforce = Commands(GuardMode.Enforce, profile);
-        enforce.Check(SqlServerBatch(5), SqlDialect.SqlServer, NoParameters);
-        enforce.Check(SqlServerBatch(1), SqlDialect.SqlServer, NoParameters);
+        enforce.Check(EfCoreSqlServerCommands.Trigger3, SqlDialect.SqlServer, NoParameters);
     }
 
     [Fact]
@@ -366,11 +370,6 @@ public sealed class StackedStatementTests : IDisposable
 
     private static IEnumerable<Product> Products(int count) =>
         Enumerable.Range(1, count).Select(i => new Product { Name = $"Cable {i}", Price = 5 });
-
-    /// <summary>Like a batch of EF Core for SQL Server, with this number of INSERT statements.</summary>
-    private static string SqlServerBatch(int inserts) =>
-        "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\n" + string.Concat(Enumerable.Range(0, inserts).Select(i =>
-            $"INSERT INTO [Products] ([Name], [Price])\nOUTPUT INSERTED.[Id]\nVALUES (@p{2 * i}, @p{(2 * i) + 1});\n"));
 
     /// <summary>INSERT statements and the number of changed rows, in the form of Dapper.</summary>
     private static string Inserts(int count) =>

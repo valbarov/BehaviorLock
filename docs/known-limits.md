@@ -13,11 +13,18 @@ Back to the [overview](../README.md#documentation).
   after the command ran. In a transaction the exception makes the app or EF Core roll back. A command in
   auto-commit mode is committed already: the guard stops the request and reports it, but the rows stay
   changed. `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSqlRaw`, plain ADO.NET and Dapper use a transaction only when
-  the app opens one, and EF Core `SaveChanges` uses none when it sends only one command. See
-  [Limits](checks.md#limits).
+  the app opens one. EF Core `SaveChanges` uses none when it sends one command with one statement that changes
+  rows, also when this statement inserts many rows. See [Limits](checks.md#limits).
 - **Some writes give no count of changed rows.** SQL Server gives none with `SET NOCOUNT ON`, which EF Core
-  uses for `SaveChanges`. A command that EF Core runs with `ExecuteScalar` gives none either. Such a write
-  has no limit. A write inside a stored procedure counts only as far as the database reports it.
+  uses for `SaveChanges`. When the app itself sends `SET NOCOUNT ON` on a connection, the later writes on that
+  connection give -1 too, so they get no `affected:` limit. A command that EF Core runs with `ExecuteScalar`
+  gives none either. Such a write has no limit. A write inside a stored procedure counts only as far as the
+  database reports it.
+- **A profile from one major version of EF Core does not match the other one for some commands.** With SQL
+  Server, EF Core 11 starts `ExecuteUpdate` and `ExecuteDelete` with `SET NOCOUNT OFF;`. So these commands
+  have `sql-batch:` entries with EF Core 11 and a `sql:` entry with EF Core 10. Record the profile again after
+  you change the major version, and record with the version of production. See
+  [Check the profile in CI](profile.md#check-the-profile-in-ci).
 - **Only EF Core, guarded ADO.NET connections and `HttpClient` are covered.** Raw sockets, file access and
   process start are not checked. A few HTTP clients are not covered either; see [Outbound calls](checks.md#outbound-calls).
 - **Dapper and plain ADO.NET are checked only on a guarded connection.** A connection that the app creates
@@ -80,7 +87,11 @@ Back to the [overview](../README.md#documentation).
 - **An injection can name a parameter of the command.** `@p0` or `$1` becomes `?` also when an attacker wrote
   it, if the command has that parameter. The value comes from the app, but it can be the value of another
   place. In SQL Server and MySQL, `@x` becomes `?` also without such a parameter: there it is a variable,
-  so a value and not code. See [SQL dialects](checks.md#sql-dialects).
+  so a value and not code. See [SQL dialects](checks.md#sql-dialects). The rows of a multi-row insert of
+  EF Core, which the guard joins into one row, are stricter: each name must be a parameter of the command and
+  be in the command only once. So an injection into such a row cannot repeat a parameter. It can still add a
+  row with a parameter that the app sends but does not use in its own text. Dapper sends a parameter for each
+  property of the parameter object that the text names, also for a name that an injection wrote.
 - **The check of `@name` against the parameters needs the normalizer of the package.** An `ISqlNormalizer` of
   your own does not get it. With PostgreSQL or a database that is not known, a command in which such a name
   is not a parameter is kept as it is. This also happens for an array slice like `a[1:n]` in PostgreSQL. For
@@ -95,7 +106,8 @@ Back to the [overview](../README.md#documentation).
   statement that has a `sql-batch:` entry of the endpoint, with its own values. It can also repeat a statement
   of the command. Use parameters, and keep such commands free of text from users.
 - **A command that is not normalized contains its values.** They can appear in the log and in the pending file.
-- **Each length of a list with literals is its own shape.** Use parameters for lists.
+- **Each length of a list with literals is its own shape.** Use parameters for lists. Only the rows that
+  EF Core sends for several new rows, with the position of each row at its end, become one row.
 - **The database check compares the provider and its version only.** It does not see the version of the
   database server or its settings, and both can change the SQL too. For a guarded ADO.NET connection it
   compares only the name of the driver, and only when the first command runs.

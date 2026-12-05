@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -42,6 +44,13 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
     private const char ParameterMark = '\u0001';
     private const string ParameterGroup = "(\u0001)";
 
+    // Marks a whole number like 12 while the statement is built. Its digits follow the mark. In the result it
+    // is '?', like every literal. Only the rows of a multi-row insert of EF Core use the digits; see JoinRows.
+    private const char NumberMark = '\u0002';
+
+    private static readonly SearchValues<char> PlainNameChars =
+        SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
+
     public IReadOnlyList<string> Normalize(string sql, SqlDialect dialect = SqlDialect.Unknown) =>
         Normalize(sql, dialect, names: null);
 
@@ -61,16 +70,16 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
     /// The command without any change. It can only match a profile entry with the same text,
     /// and the same text does the same thing, however the database reads it.
     /// </summary>
-    internal static string[] AsItIs(string sql) => [sql.Replace(ParameterMark, '�').Trim()];
+    internal static string[] AsItIs(string sql) => [sql.Replace(ParameterMark, '�').Replace(NumberMark, '�').Trim()];
 
-    private static IReadOnlyList<string> Normalize(string sql, SqlDialect dialect, List<string>? names)
+    private static string[] Normalize(string sql, SqlDialect dialect, List<string>? names)
     {
         var rules = DialectRules.For(dialect);
 
-        // The mark has no meaning in SQL. In the input it must not look like a parameter.
-        if (sql.Contains(ParameterMark))
+        // The marks have no meaning in SQL. In the input they must not look like a parameter or a number.
+        if (sql.Contains(ParameterMark) || sql.Contains(NumberMark))
         {
-            sql = sql.Replace(ParameterMark, '�');
+            sql = sql.Replace(ParameterMark, '�').Replace(NumberMark, '�');
         }
 
         // A command that is kept as it is has no parameters, so it needs no names.
@@ -80,7 +89,10 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
             return AsItIs(sql);
         }
 
-        var statements = new List<string>();
+        // The statements with their marks, and the parameters of the whole command in the order of their marks.
+        var statements = new List<Statement>();
+        var parameters = new List<string>();
+        var firstParameter = 0;
         var current = new StringBuilder(sql.Length);
         var i = 0;
 
@@ -92,7 +104,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
 
             if (c == ';')
             {
-                Flush(current, statements);
+                Flush(current, statements, ref firstParameter, parameters.Count);
                 i++;
             }
             else if (char.IsWhiteSpace(c))
@@ -196,8 +208,18 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
             else if (char.IsAsciiDigit(c))
             {
                 // Numeric literal. Letters directly after it are not part of it, so they stay in the shape.
-                i = EndOfNumber(sql, i);
-                current.Append('?');
+                // A whole number keeps its digits after a mark until the statement is done.
+                var end = EndOfNumber(sql, i);
+                if (end == SkipDigits(sql, i))
+                {
+                    current.Append(NumberMark).Append(sql, i, end - i);
+                }
+                else
+                {
+                    current.Append('?');
+                }
+
+                i = end;
             }
             else if (rules.ParameterPrefixes.Contains(c) && IsNameChar(next) && previous is not ('@' or ':'))
             {
@@ -214,13 +236,23 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
                     names?.Add(sql[start..i]);
                 }
 
+                parameters.Add(sql[(start - 1)..i]);
                 current.Append(ParameterMark);
             }
             else if (c == '$' && char.IsAsciiDigit(next) && rules.DollarDigits != DollarDigits.Name)
             {
                 // $1: a parameter in PostgreSQL, money in SQL Server. Only the digits are part of it.
+                var start = i;
                 i = SkipDigits(sql, i + 1);
-                current.Append(rules.DollarDigits == DollarDigits.Parameter ? ParameterMark : '?');
+                if (rules.DollarDigits == DollarDigits.Parameter)
+                {
+                    parameters.Add(sql[start..i]);
+                    current.Append(ParameterMark);
+                }
+                else
+                {
+                    current.Append('?');
+                }
             }
             else if (char.IsLetter(c) || c == '_')
             {
@@ -241,8 +273,8 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
             }
         }
 
-        Flush(current, statements);
-        return statements;
+        Flush(current, statements, ref firstParameter, parameters.Count);
+        return [.. statements.Select(statement => Finish(statement, parameters, names))];
     }
 
     private static bool IsNameChar(char c) => char.IsLetterOrDigit(c) || c == '_';
@@ -418,26 +450,120 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
         return end;
     }
 
-    private static void Flush(StringBuilder current, List<string> statements)
+    /// <summary>
+    /// Ends the statement that is being built. <paramref name="firstParameter"/> is the index of its first
+    /// parameter in the command, and <paramref name="parameterCount"/> the number of parameters so far.
+    /// </summary>
+    private static void Flush(StringBuilder current, List<Statement> statements, ref int firstParameter, int parameterCount)
     {
-        var statement = current.ToString().Trim();
+        var text = current.ToString().Trim();
         current.Clear();
 
-        if (statement.Length == 0)
+        if (text.Length > 0)
         {
-            return;
+            statements.Add(new Statement(text, firstParameter));
+        }
+
+        firstParameter = parameterCount;
+    }
+
+    /// <summary>Gives the shape of a statement that has its marks still in it.</summary>
+    private static string Finish(Statement statement, List<string> parameters, List<string>? names)
+    {
+        var text = statement.Text;
+
+        if (text.Contains(NumberMark, StringComparison.Ordinal))
+        {
+            var original = text;
+            text = NumberedRows().Replace(original, match => JoinRows(match, original, statement.FirstParameter, parameters, names));
+            text = Number().Replace(text, "?");
         }
 
         // "IN (@a, @b, @c)" and multi-row "VALUES (@a), (@b)" must not depend on the number of parameters.
         // Lists with a literal are kept: a literal can come from an attacker, who could add a value or a row.
-        statement = ParameterList().Replace(statement, ParameterGroup);
-        statement = ParameterRows().Replace(statement, ParameterGroup);
-        statements.Add(statement.Replace(ParameterMark, '?'));
+        text = ParameterList().Replace(text, ParameterGroup);
+        text = ParameterRows().Replace(text, ParameterGroup);
+        return text.Replace(ParameterMark, '?');
     }
+
+    /// <summary>
+    /// Joins the rows of a multi-row insert of EF Core for SQL Server into one row, so the number of new rows does
+    /// not change the shape. EF Core sends <c>MERGE [T] USING (VALUES (@p0, @p1, 0), (@p2, @p3, 1)) AS i ...</c>,
+    /// and each row ends with its position as a number. Lists with a literal are kept as a rule, because an
+    /// attacker who writes a literal could add a value or a row. So the rows are joined only when all of this holds:
+    /// <list type="bullet">
+    /// <item><description>The list follows <c>VALUES</c> directly and has two rows or more.</description></item>
+    /// <item><description>
+    /// Each row has the same number of parameters and then one whole number, and the numbers are 0, 1, 2 and so
+    /// on, in this order.
+    /// </description></item>
+    /// <item><description>
+    /// Each parameter is a plain name like <c>@p0</c> and is in the whole command only once. An injection into a
+    /// position can write a row, but its parameters must then be names that the command has nowhere else.
+    /// </description></item>
+    /// </list>
+    /// The joined row keeps the number of parameters and ends with the position <c>0</c>, as in <c>(?, ?, 0)</c>.
+    /// A literal is always <c>?</c> in a shape, so no other text gives this row. Each name goes to
+    /// <paramref name="names"/>, so the shape counts only when the command has a parameter of each name; see
+    /// <see cref="CommandShapes.For"/>. A name that the command does not have could be a variable of the database.
+    /// </summary>
+    private static string JoinRows(Match match, string statement, int firstParameter, List<string> parameters, List<string>? names)
+    {
+        var rows = match.Groups["row"].Captures;
+        var positions = match.Groups["position"].Captures;
+        var width = rows[0].ValueSpan.Count(ParameterMark);
+
+        for (var row = 0; row < rows.Count; row++)
+        {
+            if (positions[row].Value != row.ToString(CultureInfo.InvariantCulture)
+                || rows[row].ValueSpan.Count(ParameterMark) != width)
+            {
+                return match.Value;
+            }
+        }
+
+        var first = firstParameter + statement.AsSpan(0, match.Index).Count(ParameterMark);
+        var rowNames = parameters.GetRange(first, width * rows.Count);
+        if (!rowNames.TrueForAll(IsPlainName))
+        {
+            return match.Value;
+        }
+
+        // The prefix does not count: the drivers find "@p0" and ":p0" with the same name.
+        var uses = parameters.CountBy(name => IsPlainName(name) ? name[1..] : name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(StringComparer.OrdinalIgnoreCase);
+        if (rowNames.Exists(name => uses[name[1..]] != 1))
+        {
+            return match.Value;
+        }
+
+        names?.AddRange(rowNames.Select(name => name[1..]));
+        return $"({string.Join(", ", Enumerable.Repeat(ParameterMark, width))}, 0)";
+    }
+
+    /// <summary>Whether the parameter is <c>@</c> or <c>:</c> and a name of ASCII letters, digits and <c>_</c>.</summary>
+    private static bool IsPlainName(string parameter) =>
+        parameter.Length > 1
+        && parameter[0] is '@' or ':'
+        && (char.IsAsciiLetter(parameter[1]) || parameter[1] == '_')
+        && !parameter.AsSpan(2).ContainsAnyExcept(PlainNameChars);
+
+    /// <summary>A statement while it has its marks, and the index of its first parameter in the whole command.</summary>
+    private sealed record Statement(string Text, int FirstParameter);
 
     [GeneratedRegex(@"\( ?\u0001(?: ?, ?\u0001)+ ?\)")]
     private static partial Regex ParameterList();
 
     [GeneratedRegex(@"\(\u0001\)(?: ?, ?\(\u0001\))+")]
     private static partial Regex ParameterRows();
+
+    // Two or more rows right after VALUES, each with parameters and then one whole number, and no row after them.
+    [GeneratedRegex(
+        @"(?<=\b[Vv][Aa][Ll][Uu][Ee][Ss] ?)\( ?(?<row>\u0001(?: ?, ?\u0001)*) ?, ?\u0002(?<position>[0-9]+) ?\)" +
+        @"(?: ?, ?\( ?(?<row>\u0001(?: ?, ?\u0001)*) ?, ?\u0002(?<position>[0-9]+) ?\))+(?! ?,)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex NumberedRows();
+
+    [GeneratedRegex(@"\u0002[0-9]+")]
+    private static partial Regex Number();
 }

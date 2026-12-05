@@ -43,7 +43,8 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   connection from `ExecuteScalar`. So it covers EF Core `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSqlRaw` and
   `SaveChanges`, Dapper and plain ADO.NET. -1, which means that the number is not known, is ignored. The
   database gives the number only after the command ran. In a transaction the exception makes the app or
-  EF Core roll back; EF Core `SaveChanges` uses a transaction only when it sends more than one command. In
+  EF Core roll back; EF Core `SaveChanges` uses a transaction only when it sends several commands, or one
+  command with several statements that change rows. In
   auto-commit mode the write stays: the guard stops the request with a 403 and reports
   it, but it cannot undo the write. A profile from an older version has no `affected:` entries and works as
   before, without this limit. A new recording adds the entries. `ResourceAccess.Affected` is new. On a guarded
@@ -61,6 +62,18 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ### Fixed
 
+- **A save of EF Core with another number of new rows than in the recording passes with SQL Server.** EF Core
+  inserts two or more new rows of a table with one `MERGE`, and each row of its `VALUES` list ends with the
+  position of the row: `VALUES (@p0, @p1, 0), (@p2, @p3, 1)`. A list with a literal keeps its length, so
+  each number of rows had its own shape, and `Enforce` mode blocked an order with three items when the tests
+  recorded one with two. The `rows:` limit of each number of rows was a separate entry too. Now such rows
+  become one row, `VALUES (?, ?, 0)`, so the statement and its limits have one entry for any number of new
+  rows. This is also in version 0.3.0. The rows are joined only when the list comes right after `VALUES`,
+  each row has the same number of parameters and then its position, the positions are 0, 1, 2 and so on,
+  and each parameter is a plain name that the command has only once. The command must have a parameter of
+  each such name; if not, it is not normalized. So an injection into a position cannot add a row with the
+  values of another row, and other lists with literals keep their length as before. One new row is still a
+  plain `INSERT` with its own shape. See [SQL dialects](docs/checks.md#sql-dialects).
 - **A profile file that cannot be read gives an error that names the file.** Before, a JSON error in the
   profile or in the approved file stopped the start with an error of the JSON reader, like
   `'}' is invalid after a value. LineNumber: 12`, without the name of the file. Now the error names the full
@@ -165,6 +178,11 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
   - In PostgreSQL and a database that is not known, a command with `@name` or `:name` that is not a parameter
     of the command is not normalized. Examples: the array slice `a[1:n]`, an operator directly before a name
     like `a <@b`, and in a database that is not known, a variable that a batch declares. `@p.x` is now one name.
+  - In all dialects, rows of parameters that end with their positions 0, 1, 2 and so on become one row:
+    `VALUES (@p0, @p1, 0), (@p2, @p3, 1)` was `VALUES (?, ?, ?), (?, ?, ?)` and is now `VALUES (?, ?, 0)`.
+    EF Core sends such rows for SQL Server when a save has two or more new rows of a table. So the `sql-batch:`,
+    `rows:` and `affected:` entries of these saves change. Record the profile again, and change such entries
+    in the approved file by hand.
 
 - **A profile that was recorded with conventional MVC routes must be recorded again.** Its old keys match no
   endpoint now, so `Enforce` mode blocks the accesses of these actions. An entry of such an action in the

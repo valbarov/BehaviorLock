@@ -15,7 +15,8 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
 {
     /// <summary>
     /// The names that became <c>?</c> but are parameters only when the command has a parameter of that name.
-    /// See <see cref="DialectRules.NamesNeedParameters"/>. Empty for a normalizer of the app.
+    /// See <see cref="DialectRules.NamesNeedParameters"/>. The names in the rows of a multi-row insert that the
+    /// normalizer joined into one row are here too, in every dialect. Empty for a normalizer of the app.
     /// </summary>
     public string[] ParameterNames { get; private init; } = [];
 
@@ -36,6 +37,23 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
     /// </summary>
     public CommandShapes For(string sql, DbParameterCollection parameters)
     {
+        if (ParameterNames.Length == 0)
+        {
+            return this;
+        }
+
+        // A save of many new rows has a name for each value. A set keeps the time linear then.
+        if (ParameterNames.Length > 16)
+        {
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DbParameter parameter in parameters)
+            {
+                known.Add(WithoutPrefix(parameter.ParameterName).ToString());
+            }
+
+            return Array.TrueForAll(ParameterNames, known.Contains) ? this : FromStatements(SqlNormalizer.AsItIs(sql));
+        }
+
         foreach (var name in ParameterNames)
         {
             if (!HasParameter(parameters, name))
@@ -52,19 +70,19 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
     {
         foreach (DbParameter parameter in parameters)
         {
-            var parameterName = parameter.ParameterName.AsSpan();
-            if (parameterName.Length > 0 && parameterName[0] is '@' or ':')
-            {
-                parameterName = parameterName[1..];
-            }
-
-            if (parameterName.Equals(name, StringComparison.OrdinalIgnoreCase))
+            if (WithoutPrefix(parameter.ParameterName).Equals(name, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static ReadOnlySpan<char> WithoutPrefix(string? parameterName)
+    {
+        var name = parameterName.AsSpan();
+        return name.Length > 0 && name[0] is '@' or ':' ? name[1..] : name;
     }
 
     private static CommandShapes FromStatements(IReadOnlyList<string> statements)
