@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
 using Xunit.Abstractions;
@@ -26,6 +27,7 @@ public sealed class RealDatabaseTests(ITestOutputHelper output)
 {
     public const string MySqlVariable = "BEHAVIORLOCK_TEST_MYSQL";
     public const string PostgresVariable = "BEHAVIORLOCK_TEST_POSTGRES";
+    public const string SqlServerVariable = "BEHAVIORLOCK_TEST_SQLSERVER";
 
     private const int CommandsPerTemplate = 4000;
 
@@ -47,6 +49,22 @@ public sealed class RealDatabaseTests(ITestOutputHelper output)
         "' OR 1=1 -- ", "\' OR 1=1 -- ", "\" OR 1=1 -- ", "$$ OR 1=1 -- ", " OR 1=1 /*",
         " -- ", "#", "/*", "*/", "$$", "$a$", "\n", " ", "=", "(", ")", "%",
         "x", "alice", "Paris", "1", "0x1", "1e1", "E", "N",
+    ];
+
+    // A temporary table belongs to the session. So the runs for the two target frameworks do not share it.
+    // Id is an identity column, so $IDENTITY is a name of it.
+    private static readonly string[] SqlServerSetup =
+    [
+        "CREATE TABLE #Users (Id INT IDENTITY PRIMARY KEY, Name VARCHAR(50), City VARCHAR(50))",
+        "INSERT INTO #Users (Name, City) VALUES ('alice', 'Paris'), ('bob', 'Rome')",
+    ];
+
+    // More pieces for SQL Server: names in brackets, comments inside comments, money, $IDENTITY, : and @.
+    private static readonly string[] SqlServerPieces =
+    [
+        .. Pieces,
+        "[", "]", "]]", "[x]", "N'", "Name", "/* /*", "*/ */", " OR 1=1 /* /* */ */",
+        "$IDENTITY", " OR Id = $IDENTITY", " OR Id = $IDENTITY -- ", "$5", "$1", ":x", "@x", "@@ROWCOUNT",
     ];
 
     private readonly SqlNormalizer _normalizer = new();
@@ -99,11 +117,40 @@ public sealed class RealDatabaseTests(ITestOutputHelper output)
         ]);
     }
 
+    [RealDatabaseTheory(SqlServerVariable)]
+    [InlineData("ON")]
+    [InlineData("OFF")]
+    public async Task SqlServer_never_runs_injected_code_under_the_legal_shape(string quotedIdentifier)
+    {
+        // With QUOTED_IDENTIFIER OFF, text in double quotes is a string and not a name. The setting stays with
+        // the session, so this connection is not taken from the pool and not given back to it.
+        var connectionString = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(SqlServerVariable))
+        {
+            Pooling = false,
+        };
+        await using var connection = new SqlConnection(connectionString.ConnectionString);
+        await connection.OpenAsync();
+        await Prepare(connection, SqlServerSetup);
+        await Execute(connection, $"SET QUOTED_IDENTIFIER {quotedIdentifier}");
+
+        await Compare(connection, SqlDialect.SqlServer, $"QUOTED_IDENTIFIER {quotedIdentifier}",
+        [
+            new("single quotes", "SELECT Name FROM #Users WHERE Name = '{0}' AND City = '{1}'", "alice", "Paris"),
+            new("N strings", "SELECT Name FROM #Users WHERE Name = N'{0}' AND City = N'{1}'", "alice", "Paris"),
+            new("double quotes", "SELECT Name FROM #Users WHERE Name = \"{0}\" AND City = \"{1}\"", "alice", "Paris"),
+            new("number", "SELECT Name FROM #Users WHERE Id = {0} AND City = '{1}'", "1", "Paris"),
+            new("name in brackets", "SELECT Name FROM #Users WHERE [{0}] = 'alice' AND City = '{1}'", "Name", "Paris"),
+        ],
+        SqlServerPieces);
+    }
+
     /// <summary>A command with two places for user input, and two legal values for them.</summary>
     private sealed record Template(string Name, string Sql, string First, string Second);
 
-    private async Task Compare(DbConnection connection, SqlDialect dialect, string setting, Template[] templates)
+    private async Task Compare(
+        DbConnection connection, SqlDialect dialect, string setting, Template[] templates, string[]? pieces = null)
     {
+        pieces ??= Pieces;
         var missed = new List<string>();
         var allInjected = 0;
 
@@ -115,7 +162,7 @@ public sealed class RealDatabaseTests(ITestOutputHelper output)
 
             for (var n = 0; n < CommandsPerTemplate; n++)
             {
-                var sql = string.Format(template.Sql, Value(random), Value(random));
+                var sql = string.Format(template.Sql, Value(random, pieces), Value(random, pieces));
                 var rows = await CountRows(connection, sql);
                 var sameShape = _normalizer.Normalize(sql, dialect).SequenceEqual(legal);
 
@@ -151,12 +198,12 @@ public sealed class RealDatabaseTests(ITestOutputHelper output)
         Assert.True(missed.Count == 0, $"{missed.Count} injections kept the legal shape, for example:\n{string.Join("\n", missed.Take(5))}");
     }
 
-    private static string Value(Random random) =>
-        string.Concat(Enumerable.Range(0, random.Next(1, 5)).Select(_ => Pieces[random.Next(Pieces.Length)]));
+    private static string Value(Random random, string[] pieces) =>
+        string.Concat(Enumerable.Range(0, random.Next(1, 5)).Select(_ => pieces[random.Next(pieces.Length)]));
 
-    private static async Task Prepare(DbConnection connection)
+    private static async Task Prepare(DbConnection connection, string[]? setup = null)
     {
-        foreach (var sql in Setup)
+        foreach (var sql in setup ?? Setup)
         {
             await Execute(connection, sql);
         }

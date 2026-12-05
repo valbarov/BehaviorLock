@@ -23,6 +23,10 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: Microsoft.EntityFrameworkCore.*
         update-types: [version-update:semver-major]
+      # The tests take the major version of SqlClient that the EF Core SQL Server provider of each target
+      # framework uses. See tests/BehaviorLock.Tests/BehaviorLock.Tests.csproj.
+      - dependency-name: Microsoft.Data.SqlClient
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /

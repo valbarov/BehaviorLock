@@ -18,7 +18,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  # All tests, also the ones that compare the SQL normalizer with real MySQL and PostgreSQL servers,
+  # All tests, also the ones that compare the SQL normalizer with real MySQL, PostgreSQL and SQL Server servers,
   # and the ones that run the Redis guard in front of a real Redis server.
   # Service containers need a Linux runner.
   linux:
@@ -51,6 +51,21 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 30
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          # SQL Server needs a password with upper and lower case letters and a digit or a symbol.
+          MSSQL_SA_PASSWORD: Guard-test-1
+        ports:
+          - 31433:1433
+        # The server answers a query only when its setup has finished. -C trusts the certificate of the server.
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Guard-test-1 -b -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 10s
       redis:
         image: redis:8
         ports:
@@ -64,6 +79,8 @@ jobs:
     env:
       BEHAVIORLOCK_TEST_MYSQL: Server=127.0.0.1;Port=33306;User ID=root;Password=test;Database=guard;AllowUserVariables=true
       BEHAVIORLOCK_TEST_POSTGRES: Host=127.0.0.1;Port=35432;Username=postgres;Password=test;Database=guard
+      # The test server has a certificate that it made itself, so the client trusts it without a check.
+      BEHAVIORLOCK_TEST_SQLSERVER: Server=127.0.0.1,31433;User ID=sa;Password=Guard-test-1;Database=master;TrustServerCertificate=True
       BEHAVIORLOCK_TEST_REDIS: 127.0.0.1:36379
 
     steps:
