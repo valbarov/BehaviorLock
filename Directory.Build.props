@@ -20,7 +20,7 @@
       The one version of all three packages. The release workflow takes the version from the git tag
       with -p:Version=..., and that value wins over this one. This one is for a local pack.
     -->
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Authors>Vadim Albarov</Authors>
     <Copyright>Copyright 2026 Vadim Albarov</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
