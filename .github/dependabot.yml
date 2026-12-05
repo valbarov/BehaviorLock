@@ -1,0 +1,33 @@
+# Dependabot opens pull requests for new versions of the NuGet packages and of the GitHub Actions.
+# Minor and patch versions come in one pull request per ecosystem. A major version gets a pull request of its own.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The packages reference the lowest version that they support, so the app chooses its own version.
+      # Change these lowest versions only by hand. See src/BehaviorLock/BehaviorLock.csproj and
+      # src/BehaviorLock.StackExchangeRedis/BehaviorLock.StackExchangeRedis.csproj.
+      # The tests of the Redis guard take the latest StackExchange.Redis from the property RedisVersion in
+      # their project file. Update that version by hand too.
+      - dependency-name: Microsoft.EntityFrameworkCore.Relational
+      - dependency-name: StackExchange.Redis
+      # Each target framework gets the ASP.NET Core and EF Core packages of its own major version.
+      # A new major version would not work with the older target framework.
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types: [version-update:semver-major]
+      - dependency-name: Microsoft.EntityFrameworkCore.*
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

@@ -2,39 +2,14 @@
 
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <RootNamespace>BehaviorLock</RootNamespace>
   </PropertyGroup>
 
+  <!-- The version, the authors, the license and the symbol settings are in Directory.Build.props. -->
   <PropertyGroup>
     <PackageId>BehaviorLock.StackExchangeRedis</PackageId>
-    <!-- The release workflow takes the version from the git tag. This one is for a local pack. -->
-    <Version>0.3.0</Version>
-    <Authors>Vadim Albarov</Authors>
-    <Copyright>Copyright 2026 Vadim Albarov</Copyright>
     <Description>BehaviorLock for StackExchange.Redis. Records the Redis commands and key shapes of each endpoint, and in Enforce mode blocks the other Redis commands.</Description>
     <PackageTags>aspnetcore;security;redis;stackexchange-redis;allowlist;rasp</PackageTags>
-    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/valbarov/BehaviorLock</PackageProjectUrl>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <RepositoryUrl>https://github.com/valbarov/BehaviorLock</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <!-- The XML file gives the doc comments to the editor of the app. -->
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-
-    <!-- A debugger can step into the source: the symbols are a package of their own and point to the commit. -->
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
-    <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
-
-    <!-- Fails the pack when the two target frameworks do not have the same public types. -->
-    <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 
   <ItemGroup>

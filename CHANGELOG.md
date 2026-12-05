@@ -11,6 +11,11 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ### Added
 
+- **Build provenance for the packages.** The release workflow now attests the build provenance of each package
+  and symbol package. Run `gh attestation verify <file> --repo valbarov/BehaviorLock` on a file from the GitHub
+  release to check that the release workflow of this repository built it from the tagged commit. A package from
+  nuget.org is not the same file, because nuget.org adds its own signature. See
+  [Security policy](SECURITY.md#check-that-a-package-comes-from-this-repository).
 - **The profile file says its format.** Each file that the guard writes now starts with the key `$format`, for
   example `"$format": [ "2" ]`. Before, the guard could not tell a profile of an older version from a profile
   that somebody changed. A file without the key has the format 1, the format of version 0.3.0, and it still

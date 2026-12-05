@@ -1,0 +1,56 @@
+<Project>
+
+  <!-- Settings for every project: the libraries, the tool, the tests, the sample API and the load test. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Deterministic>true</Deterministic>
+
+    <!-- Only the projects under src make a package. See below. -->
+    <IsPackable>false</IsPackable>
+
+    <IsBehaviorLockPackage Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">true</IsBehaviorLockPackage>
+  </PropertyGroup>
+
+  <!-- The three packages: BehaviorLock, BehaviorLock.StackExchangeRedis and BehaviorLock.Tool. -->
+  <PropertyGroup Condition="'$(IsBehaviorLockPackage)' == 'true'">
+    <IsPackable>true</IsPackable>
+
+    <!--
+      The one version of all three packages. The release workflow takes the version from the git tag
+      with -p:Version=..., and that value wins over this one. This one is for a local pack.
+    -->
+    <Version>0.3.0</Version>
+    <Authors>Vadim Albarov</Authors>
+    <Copyright>Copyright 2026 Vadim Albarov</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/valbarov/BehaviorLock</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/valbarov/BehaviorLock</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+
+    <!-- The package points to the repository and the commit. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- A warning fails the build. The analyzers check the code with the recommended rules. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+
+  <!-- The two libraries. The tool is an app: it has no symbol package and no XML doc file. -->
+  <PropertyGroup Condition="'$(IsBehaviorLockPackage)' == 'true' And '$(MSBuildProjectName)' != 'BehaviorLock.Tool'">
+    <!-- The XML file gives the doc comments to the editor of the app. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- A debugger can step into the source: the symbols are a package of their own and point to the commit. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+    <!-- Fails the pack when the two target frameworks do not have the same public types. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+</Project>
