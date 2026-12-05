@@ -22,8 +22,8 @@ internal sealed record CommandShapes(ResourceAccess[] Statements, ResourceAccess
     public static CommandShapes Create(ISqlNormalizer normalizer, string sql, SqlDialect dialect)
     {
         string[] names = [];
-        var statements = normalizer is SqlNormalizer scanner
-            ? scanner.Normalize(sql, dialect, out names)
+        var statements = normalizer is SqlNormalizer
+            ? SqlNormalizer.Normalize(sql, dialect, out names)
             : normalizer.Normalize(sql, dialect);
 
         return FromStatements(statements) with { ParameterNames = names };

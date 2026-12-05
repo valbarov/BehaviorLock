@@ -33,18 +33,19 @@ internal class RedisGuardProxy : DispatchProxy
             return inner;
         }
 
-        var proxy = (RedisGuardProxy)Create(typeof(IConnectionMultiplexer), typeof(RedisGuardProxy));
+        var multiplexer = Create<IConnectionMultiplexer, RedisGuardProxy>();
+        var proxy = (RedisGuardProxy)(object)multiplexer;
         proxy._inner = inner;
         proxy._guard = guard;
         proxy._keyShape = keyShape;
         proxy._isMultiplexer = true;
-        return (IConnectionMultiplexer)(object)proxy;
+        return multiplexer;
     }
 
     public static IDatabase Database(IDatabase inner, IAccessGuard guard, Func<string, string> keyShape) =>
         inner is RedisGuardProxy ? inner : (IDatabase)InFrontOf(inner, typeof(IDatabase), guard, keyShape, multiplexer: null);
 
-    private static object InFrontOf(object inner, Type type, IAccessGuard guard, Func<string, string> keyShape, object? multiplexer)
+    private static RedisGuardProxy InFrontOf(object inner, Type type, IAccessGuard guard, Func<string, string> keyShape, object? multiplexer)
     {
         var proxy = (RedisGuardProxy)Create(type, typeof(RedisGuardProxy));
         proxy._inner = inner;

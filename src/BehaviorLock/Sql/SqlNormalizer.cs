@@ -49,7 +49,7 @@ internal sealed partial class SqlNormalizer : ISqlNormalizer
     /// Like <see cref="Normalize(string, SqlDialect)"/>, and also returns the names of the parameters that
     /// are parameters only when the command has them. See <see cref="DialectRules.NamesNeedParameters"/>.
     /// </summary>
-    public IReadOnlyList<string> Normalize(string sql, SqlDialect dialect, out string[] parameterNames)
+    public static IReadOnlyList<string> Normalize(string sql, SqlDialect dialect, out string[] parameterNames)
     {
         var names = new List<string>();
         var statements = Normalize(sql, dialect, names);

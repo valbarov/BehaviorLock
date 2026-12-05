@@ -82,19 +82,46 @@ the latest one. To run them with another version of the client:
 dotnet test tests/BehaviorLock.StackExchangeRedis.Tests -p:RedisVersion=2.8.0
 ```
 
+### Build settings
+
+[`Directory.Build.props`](../Directory.Build.props) holds the settings that the projects share: the version, the
+package metadata, the symbol settings and the analyzers. Only the three projects under `src` make a package.
+In these three projects a warning fails the build, and the .NET analyzers run with the recommended rules.
+[`.editorconfig`](../.editorconfig) describes the code style, and it turns off the few analyzer rules that do not
+fit this code, each with its reason.
+
 ### Release
 
-Before a release, move the entries under "Unreleased" in [CHANGELOG.md](../CHANGELOG.md) to a section for the
-new version.
+Before a release:
 
-A version tag publishes the packages `BehaviorLock`, `BehaviorLock.StackExchangeRedis` and `BehaviorLock.Tool`
-to nuget.org and creates a GitHub release. The tag gives the version of all three.
-A version with a suffix, for example `v1.2.3-preview.1`, becomes a prerelease:
+1. Set the new version in `<Version>` in [`Directory.Build.props`](../Directory.Build.props). It is the version
+   of all three packages, and the only place that has it.
+2. Move the entries under "Unreleased" in [CHANGELOG.md](../CHANGELOG.md) to a section for the new version.
+3. Merge these changes to `main`, and wait until the CI workflow passes for that commit.
+
+A version tag on that commit publishes the packages `BehaviorLock`, `BehaviorLock.StackExchangeRedis` and
+`BehaviorLock.Tool` to nuget.org and creates a GitHub release. The tag gives the version of all three, so use
+the version from step 1. A version with a suffix, for example `v1.2.3-preview.1`, becomes a prerelease:
 
 ```
 git tag v0.3.0
 git push origin v0.3.0
 ```
+
+The release workflow publishes nothing when the tagged commit is not on `main`, or when the CI workflow has no
+successful run on `main` for it. The CI workflow runs all tests, also the ones against real databases. If the
+release stopped because CI was still running, run the release workflow again when CI has passed.
+
+The release workflow also attests the build provenance of each package and symbol package: a signed statement
+that this workflow built the file from the tagged commit. To check a file that you downloaded from the
+GitHub release:
+
+```
+gh attestation verify BehaviorLock.0.3.0.nupkg --repo valbarov/BehaviorLock
+```
+
+nuget.org adds its own signature to each package, so a package from nuget.org is not the same file. Check the
+file from the GitHub release.
 
 The [release workflow](../.github/workflows/release.yml) uses
 [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so the repository stores no

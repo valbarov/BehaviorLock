@@ -34,6 +34,19 @@ Only the latest version gets security fixes.
 | The latest version | Yes |
 | Older versions and all previews | No |
 
+## Check that a package comes from this repository
+
+Each release after version 0.3.0 has a build provenance attestation for each package and symbol package. It is
+a signed statement that the release workflow of this repository built the file from the tagged commit. To check
+a file, download it from the GitHub release of the version and run:
+
+```
+gh attestation verify BehaviorLock.0.4.0.nupkg --repo valbarov/BehaviorLock
+```
+
+Use the file from the GitHub release. nuget.org adds its own signature to each package, so a package from
+nuget.org is not the same file, and the check fails for it.
+
 ## What is a vulnerability
 
 A vulnerability is a way to make the guard allow or miss something that it claims to stop. For example:
