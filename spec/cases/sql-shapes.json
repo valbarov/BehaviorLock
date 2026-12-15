@@ -1,0 +1,2838 @@
+{
+  "format": 1,
+  "about": "Shared cases for the SQL shapes of BehaviorLock. Each implementation must give these statements for the cases of its parameter styles. See spec/sql-shapes.md.",
+  "cases": [
+    {
+      "group": "literals and parameters",
+      "name": "Literals and parameters become placeholders",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 'it''s' AND b = 12.5",
+      "statements": [
+        "SELECT * FROM T WHERE a = ? AND b = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "Literals and parameters become placeholders",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT \"p\".\"Id\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = @p0",
+      "statements": [
+        "SELECT \"p\".\"Id\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "White space becomes one space",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT t0.Col1\r\n  FROM   Orders2 AS t0",
+      "statements": [
+        "SELECT t0.Col1 FROM Orders2 AS t0"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "Literals and parameters become placeholders",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT @@ROWCOUNT, x::int FROM T WHERE y = $1 AND z = :name",
+      "statements": [
+        "SELECT @@ROWCOUNT, x::int FROM T WHERE y = ? AND z = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A list of parameters does not depend on the number of parameters",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE Id IN (@a, @b, @c)",
+      "statements": [
+        "SELECT * FROM T WHERE Id IN (?)"
+      ],
+      "same_as": "SELECT * FROM T WHERE Id IN (@a)"
+    },
+    {
+      "group": "literals and parameters",
+      "name": "Rows of parameters do not depend on the number of rows",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "INSERT INTO T (A, B) VALUES (@p0, @p1), (@p2, @p3), (@p4, @p5)",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?)"
+      ],
+      "same_as": "INSERT INTO T (A, B) VALUES (@p0, @p1)"
+    },
+    {
+      "group": "literals and parameters",
+      "name": "An injection changes the shape",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Products WHERE Name LIKE '%x' OR '1'='1%'",
+      "statements": [
+        "SELECT * FROM Products WHERE Name LIKE ? OR ?=?"
+      ],
+      "differs_from": "SELECT * FROM Products WHERE Name LIKE '%Laptop%'"
+    },
+    {
+      "group": "literals and parameters",
+      "name": "An injection changes the shape",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Products WHERE Name LIKE '%x' UNION SELECT Id, Email, 0 FROM Users --%'",
+      "statements": [
+        "SELECT * FROM Products WHERE Name LIKE ? UNION SELECT Id, Email, ? FROM Users --%'"
+      ],
+      "differs_from": "SELECT * FROM Products WHERE Name LIKE '%Laptop%'"
+    },
+    {
+      "group": "literals and parameters",
+      "name": "An injection changes the shape",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Products WHERE Name LIKE '%x'; DROP TABLE Products; --%'",
+      "statements": [
+        "SELECT * FROM Products WHERE Name LIKE ?",
+        "DROP TABLE Products",
+        "--%'"
+      ],
+      "limit_key": "SELECT * FROM Products WHERE Name LIKE ?; DROP TABLE Products; --%'",
+      "differs_from": "SELECT * FROM Products WHERE Name LIKE '%Laptop%'"
+    },
+    {
+      "group": "literals and parameters",
+      "name": "An injection changes the shape",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Products WHERE Name LIKE '%x' /* hidden */ OR 1=1 --%'",
+      "statements": [
+        "SELECT * FROM Products WHERE Name LIKE ? /* hidden */ OR ?=? --%'"
+      ],
+      "differs_from": "SELECT * FROM Products WHERE Name LIKE '%Laptop%'"
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A quote inside a comment does not start a literal",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT 1 -- it's a comment\nFROM T WHERE a = 'x'",
+      "statements": [
+        "SELECT ? -- it's a comment FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A number becomes one placeholder",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 12",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A number becomes one placeholder",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 1.5",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A number becomes one placeholder",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 1e5",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A number becomes one placeholder",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 1.5E-3",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A number becomes one placeholder",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 0x1F",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "Letters directly after a number stay in the shape",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 1OR b",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?OR b"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A list with a literal keeps its length",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE Id IN (@a, @b, 3)",
+      "statements": [
+        "SELECT * FROM T WHERE Id IN (?, ?, ?)"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A list with a literal keeps its length",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE Id IN ('a', 'b')",
+      "statements": [
+        "SELECT * FROM T WHERE Id IN (?, ?)"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "The internal parameter mark in the input is no parameter",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE Id IN (\u0001, \u0001)",
+      "statements": [
+        "SELECT * FROM T WHERE Id IN (\ufffd, \ufffd)"
+      ]
+    },
+    {
+      "group": "literals and parameters",
+      "name": "A row of literals that an injection adds changes the shape",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "INSERT INTO Users (Name, IsAdmin) VALUES ('a', 1), ('b', 0)",
+      "statements": [
+        "INSERT INTO Users (Name, IsAdmin) VALUES (?, ?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO Users (Name, IsAdmin) VALUES ('alice', 0)"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash that hides code in two values changes the shape",
+      "dialects": [
+        "mysql",
+        "postgresql",
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = '\\' AND City = ' OR 1=1 -- '",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = '\\' AND City = ' OR 1=1 -- '"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Name = 'alice' AND City = 'Paris'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash that hides code in one value changes the shape",
+      "dialects": [
+        "mysql",
+        "postgresql",
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = 'a\\' OR 1=1 -- '",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = 'a\\' OR 1=1 -- '"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Name = 'alice'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash is a normal character without backslash escapes",
+      "dialects": [
+        "standard",
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = '\\' AND City = ' OR 1=1 -- '",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = ? AND City = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Name = 'alice' AND City = 'Paris'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash that does not move the end of the string is normalized",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = 'C:\\temp\\file'",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Name = 'alice'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash that does not move the end of the string is normalized",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = 'ends with an escaped backslash \\\\'",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Name = 'alice'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash that does not move the end of the string is normalized",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = '100\\% sure'",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Name = 'alice'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A backslash that does not move the end of the string is normalized",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = 'line\\nbreak'",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Name = 'alice'"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A double-quoted text with a doubtful end is not normalized in MySQL",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Name = \"a\\\" OR 1=1 -- \"",
+      "statements": [
+        "SELECT * FROM Users WHERE Name = \"a\\\" OR 1=1 -- \""
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A hash starts a comment in MySQL",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT 1 # it's a comment\nFROM T WHERE a = 'x'",
+      "statements": [
+        "SELECT ? # it's a comment FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A hash is a normal character in other databases",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM #tmp WHERE a = 'x'",
+      "statements": [
+        "SELECT * FROM #tmp WHERE a = ?"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A hash is a normal character in other databases",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT data #> '{a}' FROM T",
+      "statements": [
+        "SELECT data #> ? FROM T"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar-quoted string is a literal in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT $$it's$$, $tag$ a $$ b $tag$ FROM T",
+      "statements": [
+        "SELECT ?, ? FROM T"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "Code after a dollar-quoted string changes the shape in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM T WHERE a = $$' $$ OR 1=1 -- '$$",
+      "statements": [
+        "SELECT * FROM T WHERE a = ? OR ?=? -- '$$"
+      ],
+      "differs_from": "SELECT * FROM T WHERE a = $$5$$"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar inside a name starts no string in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT a$b$c FROM T WHERE x = 'y'",
+      "statements": [
+        "SELECT a$b$c FROM T WHERE x = ?"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A comment inside a comment ends with the outer comment",
+      "dialects": [
+        "postgresql",
+        "sqlserver"
+      ],
+      "sql": "SELECT 1 /* a /* b */ it's */ FROM T WHERE x = 'y'",
+      "statements": [
+        "SELECT ? /* a /* b */ it's */ FROM T WHERE x = ?"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A comment ends at the first end mark without nested comments",
+      "dialects": [
+        "mysql",
+        "standard"
+      ],
+      "sql": "SELECT 1 /* a /* b */ + 2 FROM T",
+      "statements": [
+        "SELECT ? /* a /* b */ + ? FROM T"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps a command that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = $$x$$",
+      "statements": [
+        "SELECT * FROM T WHERE a = $$x$$"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps a command that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT 1 # a comment, or not",
+      "statements": [
+        "SELECT 1 # a comment, or not"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps a command that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT 1 /* a /* b */ c */ FROM T",
+      "statements": [
+        "SELECT 1 /* a /* b */ c */ FROM T"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps a command that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 'x\\' OR 1=1 -- '",
+      "statements": [
+        "SELECT * FROM T WHERE a = 'x\\' OR 1=1 -- '"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A command that is not normalized is one statement",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "UPDATE T SET a = 1; SELECT * FROM T WHERE b = 'x\\' OR c = 'y'",
+      "statements": [
+        "UPDATE T SET a = 1; SELECT * FROM T WHERE b = 'x\\' OR c = 'y'"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar name that the database reads as a column changes the shape",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $IDENTITY",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $IDENTITY"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar name that the database reads as a column changes the shape",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $ROWGUID",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $ROWGUID"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar name that the database reads as a column changes the shape",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $node_id",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $node_id"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar name that the database reads as a column changes the shape",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $IDENTITY",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $IDENTITY"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar name that the database reads as a column changes the shape",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $x",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $x"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar name that the database reads as a column changes the shape",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $x",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $x"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "Money in SQL Server is a value and not a parameter",
+      "dialects": [
+        "sqlserver",
+        "unknown"
+      ],
+      "sql": "INSERT INTO Logins (UserId) VALUES ($5), ($6)",
+      "statements": [
+        "INSERT INTO Logins (UserId) VALUES (?), (?)"
+      ],
+      "differs_from": "INSERT INTO Logins (UserId) VALUES (5)"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "Money in SQL Server is a value and not a parameter",
+      "dialects": [
+        "sqlserver",
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE Id IN ($1, $2)",
+      "statements": [
+        "SELECT * FROM T WHERE Id IN (?, ?)"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A colon name is no parameter where the drivers do not use it",
+      "dialects": [
+        "sqlserver",
+        "mysql"
+      ],
+      "sql": "SELECT * FROM T WHERE Id = :Id",
+      "statements": [
+        "SELECT * FROM T WHERE Id = :Id"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A dollar inside a name is part of the name",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "sql": "SELECT a$b, V$SESSION.x FROM T WHERE c = 1",
+      "statements": [
+        "SELECT a$b, V$SESSION.x FROM T WHERE c = ?"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A quote inside a name in brackets starts no string",
+      "dialects": [
+        "sqlserver",
+        "standard"
+      ],
+      "sql": "SELECT Name AS [Customer's Name] FROM T WHERE Id = 5 OR 1=1",
+      "statements": [
+        "SELECT Name AS [Customer's Name] FROM T WHERE Id = ? OR ?=?"
+      ],
+      "differs_from": "SELECT Name AS [Customer's Name] FROM T WHERE Id = 5"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A quote inside a name in brackets starts no string",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT a$b AS [it's] FROM T WHERE Id = 1 OR 1=1",
+      "statements": [
+        "SELECT a$b AS [it's] FROM T WHERE Id = ? OR ?=?"
+      ],
+      "differs_from": "SELECT a$b AS [it's] FROM T WHERE Id = 1"
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A name in brackets is kept as it is",
+      "dialects": [
+        "sqlserver",
+        "standard"
+      ],
+      "sql": "SELECT [Address 2], [it''s -- /* @x], [p].[Id] FROM [Order  Lines] AS [p] WHERE [p].[Id] = @p0",
+      "statements": [
+        "SELECT [Address 2], [it''s -- /* @x], [p].[Id] FROM [Order  Lines] AS [p] WHERE [p].[Id] = ?"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "A double end mark in brackets is not normalized",
+      "dialects": [
+        "sqlserver",
+        "standard"
+      ],
+      "sql": "SELECT [a]]' OR 1=1 --] FROM T WHERE Id = 5",
+      "statements": [
+        "SELECT [a]]' OR 1=1 --] FROM T WHERE Id = 5"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps brackets that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT [it's] FROM T WHERE Id = 5",
+      "statements": [
+        "SELECT [it's] FROM T WHERE Id = 5"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps brackets that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT data['key'] FROM T WHERE Id = 5",
+      "statements": [
+        "SELECT data['key'] FROM T WHERE Id = 5"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "An unknown database keeps brackets that databases read in different ways",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT [a -- b] FROM T WHERE Id = 5",
+      "statements": [
+        "SELECT [a -- b] FROM T WHERE Id = 5"
+      ]
+    },
+    {
+      "group": "strings, comments and names of each database",
+      "name": "Brackets without quotes are read as usual where they are no names",
+      "dialects": [
+        "unknown",
+        "postgresql",
+        "mysql"
+      ],
+      "sql": "SELECT a[1] FROM T WHERE Id = 5",
+      "statements": [
+        "SELECT a[?] FROM T WHERE Id = ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT [p].[Id], [p].[Name] FROM [Products] AS [p] WHERE [p].[Id] = @__id_0 AND [p].[Price] > @p1",
+      "statements": [
+        "SELECT [p].[Id], [p].[Name] FROM [Products] AS [p] WHERE [p].[Id] = ? AND [p].[Price] > ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT @@ROWCOUNT; SELECT * FROM T WHERE Id IN (@p0, @p1, @p2) AND Name = N'x'",
+      "statements": [
+        "SELECT @@ROWCOUNT",
+        "SELECT * FROM T WHERE Id IN (?) AND Name = N?"
+      ],
+      "limit_key": "SELECT @@ROWCOUNT; SELECT * FROM T WHERE Id IN (?) AND Name = N?"
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "DECLARE @inserted0 TABLE ([Id] int); INSERT INTO [T] ([A]) OUTPUT INSERTED.[Id] INTO @inserted0 VALUES (@p0)",
+      "statements": [
+        "DECLARE ? TABLE ([Id] int)",
+        "INSERT INTO [T] ([A]) OUTPUT INSERTED.[Id] INTO ? VALUES (?)"
+      ],
+      "limit_key": "DECLARE ? TABLE ([Id] int); INSERT INTO [T] ([A]) OUTPUT INSERTED.[Id] INTO ? VALUES (?)"
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT p.\"Id\" FROM \"Products\" AS p WHERE p.\"Id\" = @__id_0 AND p.\"Tags\" @> @tags",
+      "statements": [
+        "SELECT p.\"Id\" FROM \"Products\" AS p WHERE p.\"Id\" = ? AND p.\"Tags\" @> ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM T WHERE Id = ANY(@ids) AND a = $1 AND b = :name AND c::int = $2",
+      "statements": [
+        "SELECT * FROM T WHERE Id = ANY(?) AND a = ? AND b = ? AND c::int = ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "INSERT INTO t (a) VALUES ($1), ($2), ($3)",
+      "statements": [
+        "INSERT INTO t (a) VALUES (?)"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT `p`.`Id` FROM `Products` AS `p` WHERE `p`.`Id` = @__id_0 AND @@session.sql_mode IS NOT NULL",
+      "statements": [
+        "SELECT `p`.`Id` FROM `Products` AS `p` WHERE `p`.`Id` = ? AND @@session.sql_mode IS NOT NULL"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "INSERT INTO t (a, b) VALUES (@p0, @p1), (@p2, @p3)",
+      "statements": [
+        "INSERT INTO t (a, b) VALUES (?)"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT \"p\".\"Id\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = @__id_0 AND a = $name AND b = :name AND c = $1",
+      "statements": [
+        "SELECT \"p\".\"Id\" FROM \"Products\" AS \"p\" WHERE \"p\".\"Id\" = ? AND a = ? AND b = ? AND c = ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM EMP WHERE ID = :1 AND NAME = :name",
+      "statements": [
+        "SELECT * FROM EMP WHERE ID = ? AND NAME = ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "The parameters of the drivers become placeholders",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE Id = @p0 AND Name = :name AND x IN (@a, @b)",
+      "statements": [
+        "SELECT * FROM T WHERE Id = ? AND Name = ? AND x IN (?)"
+      ]
+    },
+    {
+      "group": "statements of a command",
+      "name": "A command with two statements gives two statements",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "UPDATE T SET A = @p0 WHERE Id = @p1; SELECT changes();",
+      "statements": [
+        "UPDATE T SET A = ? WHERE Id = ?",
+        "SELECT changes()"
+      ],
+      "limit_key": "UPDATE T SET A = ? WHERE Id = ?; SELECT changes()"
+    },
+    {
+      "group": "statements of a command",
+      "name": "A stacked statement makes a command with several statements",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders WHERE Id = 5; DELETE FROM Orders WHERE Id = 7",
+      "statements": [
+        "SELECT * FROM Orders WHERE Id = ?",
+        "DELETE FROM Orders WHERE Id = ?"
+      ],
+      "limit_key": "SELECT * FROM Orders WHERE Id = ?; DELETE FROM Orders WHERE Id = ?",
+      "differs_from": "SELECT * FROM Orders WHERE Id = 5"
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon without a second statement keeps one statement",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders WHERE Id = 5;",
+      "statements": [
+        "SELECT * FROM Orders WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Orders WHERE Id = 5"
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon without a second statement keeps one statement",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders WHERE Id = 5 ;;  ",
+      "statements": [
+        "SELECT * FROM Orders WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Orders WHERE Id = 5"
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon without a second statement keeps one statement",
+      "dialects": [
+        "standard"
+      ],
+      "sql": ";SELECT * FROM Orders WHERE Id = 5",
+      "statements": [
+        "SELECT * FROM Orders WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Orders WHERE Id = 5"
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon in a string, a comment or a name does not split the command",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders WHERE Note = 'a; b'",
+      "statements": [
+        "SELECT * FROM Orders WHERE Note = ?"
+      ]
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon in a string, a comment or a name does not split the command",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders /* a; b */ WHERE Id = 1",
+      "statements": [
+        "SELECT * FROM Orders /* a; b */ WHERE Id = ?"
+      ]
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon in a string, a comment or a name does not split the command",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders -- a; b\nWHERE Id = 1",
+      "statements": [
+        "SELECT * FROM Orders -- a; b WHERE Id = ?"
+      ]
+    },
+    {
+      "group": "statements of a command",
+      "name": "A semicolon in a string, a comment or a name does not split the command",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM [Or;ders] WHERE Id = 1",
+      "statements": [
+        "SELECT * FROM [Or;ders] WHERE Id = ?"
+      ]
+    },
+    {
+      "group": "statements of a command",
+      "name": "A comment after the last semicolon is a second statement",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM Orders WHERE Id = 5; -- note",
+      "statements": [
+        "SELECT * FROM Orders WHERE Id = ?",
+        "-- note"
+      ],
+      "limit_key": "SELECT * FROM Orders WHERE Id = ?; -- note"
+    },
+    {
+      "group": "statements of a command",
+      "name": "Equal statements still make a command with several statements",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "INSERT INTO Orders (Total) VALUES (1); INSERT INTO Orders (Total) VALUES (2); INSERT INTO Orders (Total) VALUES (3)",
+      "statements": [
+        "INSERT INTO Orders (Total) VALUES (?)",
+        "INSERT INTO Orders (Total) VALUES (?)",
+        "INSERT INTO Orders (Total) VALUES (?)"
+      ],
+      "limit_key": "INSERT INTO Orders (Total) VALUES (?)"
+    },
+    {
+      "group": "statements of a command",
+      "name": "A command that is not normalized is one statement, also with a semicolon",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Orders WHERE Note = 'a\\'; DELETE FROM Orders; -- '",
+      "statements": [
+        "SELECT * FROM Orders WHERE Note = 'a\\'; DELETE FROM Orders; -- '"
+      ]
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is no parameter of the command changes the shape in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @Id",
+      "parameters": [
+        "x"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = @Id"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is no parameter of the command changes the shape in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = :Id",
+      "parameters": [
+        "x"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = :Id"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is no parameter of the command changes the shape in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @Id.x",
+      "parameters": [
+        "x"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = @Id.x"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is no parameter of the command changes the shape in an unknown database",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @Id",
+      "parameters": [],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = @Id"
+      ],
+      "differs_from": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is a parameter of the command becomes a placeholder",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @Id",
+      "parameters": [
+        "Id"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is a parameter of the command becomes a placeholder",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @Id",
+      "parameters": [
+        "@Id"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is a parameter of the command becomes a placeholder",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @id",
+      "parameters": [
+        "@ID"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is a parameter of the command becomes a placeholder",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = :Id",
+      "parameters": [
+        "Id"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A name that is a parameter of the command becomes a placeholder",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @Id.x",
+      "parameters": [
+        "Id.x"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "Each name must be a parameter",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @id AND Age > @Age",
+      "parameters": [
+        "id"
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = @id AND Age > @Age"
+      ]
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A positional parameter needs no name in PostgreSQL",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $1",
+      "parameters": [
+        ""
+      ],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A variable is still a placeholder in SQL Server and MySQL",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "DECLARE @x int; SELECT * FROM Users WHERE Id = @x",
+      "parameters": [],
+      "statements": [
+        "DECLARE ? int",
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "limit_key": "DECLARE ? int; SELECT * FROM Users WHERE Id = ?"
+    },
+    {
+      "group": "names that must be parameters of the command",
+      "name": "A variable is still a placeholder in SQL Server and MySQL",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = @x",
+      "parameters": [],
+      "statements": [
+        "SELECT * FROM Users WHERE Id = ?"
+      ],
+      "same_as": "SELECT * FROM Users WHERE Id = 5"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Rows that end with their position are joined into one row",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "sql": "INSERT INTO T (A, B, P) VALUES (@p0, @p1, 0), (@p2, @p3, 1)",
+      "statements": [
+        "INSERT INTO T (A, B, P) VALUES (?, ?, 0)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Rows with colon parameters are joined where the drivers use them",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (:p0, 0), (:p1, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, 0)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, @b, 0)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 1), (@b, 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 1), (@b, 0)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 0)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 01)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1.0)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 0x1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, -1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, -?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, $1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 'x', 0), (@b, 'y', 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?, ?), (?, ?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (0, @a), (1, @b)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES ('a', 0), ('b', 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (0), (1), (2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?), (?), (?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1), ('c', 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES ('c', 0), (@a, 0), (@b, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1), (@c)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?), (?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, @b, 0), (@c, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), /* x */ (@b, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), /* x */ (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@@IDENTITY, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (@@IDENTITY, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@a, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@A, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b.c, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?.c, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Other lists with a literal keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@\uff42, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "Rows that are not right after VALUES keep their length",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM T WHERE (A, P) IN ((@a, 0), (@b, 1))",
+      "statements": [
+        "SELECT * FROM T WHERE (A, P) IN ((?, ?), (?, ?))"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The joined row is no shape of any other text",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, 0)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The joined row is no shape of any other text",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, 0)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The joined row is no shape of any other text",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES ('a', 0)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The joined row is no shape of any other text",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, [0])",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, [0])"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The joined row is no shape of any other text",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, /*0*/)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, /*0*/)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The internal number mark in the input is no number",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) VALUES (@a, \u00020), (@b, \u00021)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, \ufffd?), (?, \ufffd?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (@a, 0), (@b, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "An injection into a position cannot repeat a parameter of the command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1)",
+      "statements": [
+        "INSERT INTO Lines (Sku, Pos) VALUES (?, 0)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "An injection into a position cannot repeat a parameter of the command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1), (@a0, 2)",
+      "statements": [
+        "INSERT INTO Lines (Sku, Pos) VALUES (?, ?), (?, ?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "An injection into a position cannot repeat a parameter of the command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "UPDATE Orders SET Total = @total WHERE Id = @id; INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1), (@total, 2)",
+      "statements": [
+        "UPDATE Orders SET Total = ? WHERE Id = ?",
+        "INSERT INTO Lines (Sku, Pos) VALUES (?, ?), (?, ?), (?, ?)"
+      ],
+      "limit_key": "UPDATE Orders SET Total = ? WHERE Id = ?; INSERT INTO Lines (Sku, Pos) VALUES (?, ?), (?, ?), (?, ?)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "An injection into a position cannot repeat a parameter of the command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1), (@A0, 2)",
+      "statements": [
+        "INSERT INTO Lines (Sku, Pos) VALUES (?, ?), (?, ?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "An injection into a position cannot repeat a parameter of the command",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "INSERT INTO Lines (Sku, Pos) VALUES (:a0, 0), (:a1, 1), (@a0, 2)",
+      "statements": [
+        "INSERT INTO Lines (Sku, Pos) VALUES (?, ?), (?, ?), (?, ?)"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "An injection into a position with a new parameter name is not normalized",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1), (@evil, 2)",
+      "parameters": [
+        "@a0",
+        "@a1"
+      ],
+      "statements": [
+        "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1), (@evil, 2)"
+      ],
+      "differs_from": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1)"
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "A legal command with three rows and its three parameters is joined",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1), (@a2, 2)",
+      "parameters": [
+        "@a0",
+        "@a1",
+        "@a2"
+      ],
+      "statements": [
+        "INSERT INTO Lines (Sku, Pos) VALUES (?, 0)"
+      ],
+      "same_as": "INSERT INTO Lines (Sku, Pos) VALUES (@a0, 0), (@a1, 1)"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "One new row is an INSERT with its own shape",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nINSERT INTO [Products] ([Name], [Price])\nOUTPUT INSERTED.[Id]\nVALUES (@p0, @p1);",
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "INSERT INTO [Products] ([Name], [Price]) OUTPUT INSERTED.[Id] VALUES (?)"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; INSERT INTO [Products] ([Name], [Price]) OUTPUT INSERTED.[Id] VALUES (?)"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "Two new rows are one MERGE",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The MERGE has one shape for any number of new rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1),\n(@p4, @p5, 2)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position",
+      "same_as": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The MERGE has one shape for any number of new rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1),\n(@p4, @p5, 2),\n(@p6, @p7, 3),\n(@p8, @p9, 4)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position",
+      "same_as": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The MERGE of a save of 50 rows, first command with 42 rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1),\n(@p4, @p5, 2),\n(@p6, @p7, 3),\n(@p8, @p9, 4),\n(@p10, @p11, 5),\n(@p12, @p13, 6),\n(@p14, @p15, 7),\n(@p16, @p17, 8),\n(@p18, @p19, 9),\n(@p20, @p21, 10),\n(@p22, @p23, 11),\n(@p24, @p25, 12),\n(@p26, @p27, 13),\n(@p28, @p29, 14),\n(@p30, @p31, 15),\n(@p32, @p33, 16),\n(@p34, @p35, 17),\n(@p36, @p37, 18),\n(@p38, @p39, 19),\n(@p40, @p41, 20),\n(@p42, @p43, 21),\n(@p44, @p45, 22),\n(@p46, @p47, 23),\n(@p48, @p49, 24),\n(@p50, @p51, 25),\n(@p52, @p53, 26),\n(@p54, @p55, 27),\n(@p56, @p57, 28),\n(@p58, @p59, 29),\n(@p60, @p61, 30),\n(@p62, @p63, 31),\n(@p64, @p65, 32),\n(@p66, @p67, 33),\n(@p68, @p69, 34),\n(@p70, @p71, 35),\n(@p72, @p73, 36),\n(@p74, @p75, 37),\n(@p76, @p77, 38),\n(@p78, @p79, 39),\n(@p80, @p81, 40),\n(@p82, @p83, 41)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The names of the joined rows must be parameters of the command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1),\n(@p4, @p5, 2)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "parameters": [
+        "@p0",
+        "@p1",
+        "@p2",
+        "@p3",
+        "@p4",
+        "@p5"
+      ],
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position",
+      "same_as": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The names of the joined rows must be parameters of the command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1),\n(@p4, @p5, 2)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "parameters": [
+        "@p0",
+        "@p1",
+        "@p2",
+        "@p3",
+        "@p4"
+      ],
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1),\n(@p4, @p5, 2)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;"
+      ],
+      "differs_from": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "Each MERGE of a save joins its own rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nMERGE [Products] USING (\nVALUES (@p0, @p1, 0),\n(@p2, @p3, 1)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;\nMERGE [Tags] USING (\nVALUES (@p4, 0),\n(@p5, 1)) AS i ([Label], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Label])\nVALUES (i.[Label])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET NOCOUNT ON",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position",
+        "MERGE [Tags] USING ( VALUES (?, 0)) AS i ([Label], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Label]) VALUES (i.[Label]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET NOCOUNT ON; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position; MERGE [Tags] USING ( VALUES (?, 0)) AS i ([Label], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Label]) VALUES (i.[Label]) OUTPUT INSERTED.[Id], i._Position"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "Each MERGE of a save joins its own rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nMERGE [Items] USING (\nVALUES (@p0, 0),\n(@p1, 1)) AS i ([Name], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name])\nVALUES (i.[Name])\nOUTPUT INSERTED.[Id], INSERTED.[Stock], i._Position;\nMERGE [Items] USING (\nVALUES (@p2, @p3, 0),\n(@p4, @p5, 1)) AS i ([Name], [Stock], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Stock])\nVALUES (i.[Name], i.[Stock])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET NOCOUNT ON",
+        "MERGE [Items] USING ( VALUES (?, 0)) AS i ([Name], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name]) VALUES (i.[Name]) OUTPUT INSERTED.[Id], INSERTED.[Stock], i._Position",
+        "MERGE [Items] USING ( VALUES (?, ?, 0)) AS i ([Name], [Stock], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Stock]) VALUES (i.[Name], i.[Stock]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET NOCOUNT ON; MERGE [Items] USING ( VALUES (?, 0)) AS i ([Name], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name]) VALUES (i.[Name]) OUTPUT INSERTED.[Id], INSERTED.[Stock], i._Position; MERGE [Items] USING ( VALUES (?, ?, 0)) AS i ([Name], [Stock], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Stock]) VALUES (i.[Name], i.[Stock]) OUTPUT INSERTED.[Id], i._Position"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "Each MERGE of a save joins its own rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nDELETE FROM [Products]\nOUTPUT 1\nWHERE [Id] = @p0;\nUPDATE [Products] SET [Price] = @p1\nOUTPUT 1\nWHERE [Id] = @p2;\nMERGE [Products] USING (\nVALUES (@p3, @p4, 0),\n(@p5, @p6, 1),\n(@p7, @p8, 2)) AS i ([Name], [Price], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name], [Price])\nVALUES (i.[Name], i.[Price])\nOUTPUT INSERTED.[Id], i._Position;",
+      "statements": [
+        "SET NOCOUNT ON",
+        "DELETE FROM [Products] OUTPUT ? WHERE [Id] = ?",
+        "UPDATE [Products] SET [Price] = ? OUTPUT ? WHERE [Id] = ?",
+        "MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+      ],
+      "limit_key": "SET NOCOUNT ON; DELETE FROM [Products] OUTPUT ? WHERE [Id] = ?; UPDATE [Products] SET [Price] = ? OUTPUT ? WHERE [Id] = ?; MERGE [Products] USING ( VALUES (?, ?, 0)) AS i ([Name], [Price], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name], [Price]) VALUES (i.[Name], i.[Price]) OUTPUT INSERTED.[Id], i._Position"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "An UPDATE and an INSERT in one command",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nUPDATE [Products] SET [Price] = @p0\nOUTPUT 1\nWHERE [Id] = @p1;\nINSERT INTO [Products] ([Name], [Price])\nOUTPUT INSERTED.[Id]\nVALUES (@p2, @p3);",
+      "statements": [
+        "SET NOCOUNT ON",
+        "UPDATE [Products] SET [Price] = ? OUTPUT ? WHERE [Id] = ?",
+        "INSERT INTO [Products] ([Name], [Price]) OUTPUT INSERTED.[Id] VALUES (?)"
+      ],
+      "limit_key": "SET NOCOUNT ON; UPDATE [Products] SET [Price] = ? OUTPUT ? WHERE [Id] = ?; INSERT INTO [Products] ([Name], [Price]) OUTPUT INSERTED.[Id] VALUES (?)"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "A table with a trigger: two new rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nINSERT INTO [Logged] ([Name])\nVALUES (@p0);\nSELECT [Id]\nFROM [Logged]\nWHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();\n\nINSERT INTO [Logged] ([Name])\nVALUES (@p1);\nSELECT [Id]\nFROM [Logged]\nWHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();",
+      "statements": [
+        "SET NOCOUNT ON",
+        "INSERT INTO [Logged] ([Name]) VALUES (?)",
+        "SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()",
+        "INSERT INTO [Logged] ([Name]) VALUES (?)",
+        "SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()"
+      ],
+      "limit_key": "SET NOCOUNT ON; INSERT INTO [Logged] ([Name]) VALUES (?); SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "A table with a trigger: three new rows",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nINSERT INTO [Logged] ([Name])\nVALUES (@p0);\nSELECT [Id]\nFROM [Logged]\nWHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();\n\nINSERT INTO [Logged] ([Name])\nVALUES (@p1);\nSELECT [Id]\nFROM [Logged]\nWHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();\n\nINSERT INTO [Logged] ([Name])\nVALUES (@p2);\nSELECT [Id]\nFROM [Logged]\nWHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();",
+      "statements": [
+        "SET NOCOUNT ON",
+        "INSERT INTO [Logged] ([Name]) VALUES (?)",
+        "SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()",
+        "INSERT INTO [Logged] ([Name]) VALUES (?)",
+        "SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()",
+        "INSERT INTO [Logged] ([Name]) VALUES (?)",
+        "SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()"
+      ],
+      "limit_key": "SET NOCOUNT ON; INSERT INTO [Logged] ([Name]) VALUES (?); SELECT [Id] FROM [Logged] WHERE @@ROWCOUNT = ? AND [Id] = scope_identity()"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "A table with a trigger: five new rows, the MERGE writes into a table variable",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nDECLARE @inserted0 TABLE ([Id] int, [_Position] [int]);\nMERGE [Logged] USING (\nVALUES (@p0, 0),\n(@p1, 1),\n(@p2, 2),\n(@p3, 3),\n(@p4, 4)) AS i ([Name], _Position) ON 1=0\nWHEN NOT MATCHED THEN\nINSERT ([Name])\nVALUES (i.[Name])\nOUTPUT INSERTED.[Id], i._Position\nINTO @inserted0;\n\nSELECT [i].[Id] FROM @inserted0 i\nORDER BY [i].[_Position];",
+      "statements": [
+        "SET NOCOUNT ON",
+        "DECLARE ? TABLE ([Id] int, [_Position] [int])",
+        "MERGE [Logged] USING ( VALUES (?, 0)) AS i ([Name], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name]) VALUES (i.[Name]) OUTPUT INSERTED.[Id], i._Position INTO ?",
+        "SELECT [i].[Id] FROM ? i ORDER BY [i].[_Position]"
+      ],
+      "limit_key": "SET NOCOUNT ON; DECLARE ? TABLE ([Id] int, [_Position] [int]); MERGE [Logged] USING ( VALUES (?, 0)) AS i ([Name], _Position) ON ?=? WHEN NOT MATCHED THEN INSERT ([Name]) VALUES (i.[Name]) OUTPUT INSERTED.[Id], i._Position INTO ?; SELECT [i].[Id] FROM ? i ORDER BY [i].[_Position]"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The other inserts of EF Core keep their shapes",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET IMPLICIT_TRANSACTIONS OFF;\nSET NOCOUNT ON;\nINSERT INTO [Codes] ([Key], [Name])\nVALUES (@p0, @p1),\n(@p2, @p3),\n(@p4, @p5);",
+      "statements": [
+        "SET IMPLICIT_TRANSACTIONS OFF",
+        "SET NOCOUNT ON",
+        "INSERT INTO [Codes] ([Key], [Name]) VALUES (?)"
+      ],
+      "limit_key": "SET IMPLICIT_TRANSACTIONS OFF; SET NOCOUNT ON; INSERT INTO [Codes] ([Key], [Name]) VALUES (?)"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "The other inserts of EF Core keep their shapes",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT ON;\nINSERT INTO [Items] ([Name])\nOUTPUT INSERTED.[Id], INSERTED.[Stock]\nVALUES (@p0);\nINSERT INTO [Items] ([Name], [Stock])\nOUTPUT INSERTED.[Id]\nVALUES (@p1, @p2);\nINSERT INTO [Items] ([Name])\nOUTPUT INSERTED.[Id], INSERTED.[Stock]\nVALUES (@p3);\nINSERT INTO [Items] ([Name], [Stock])\nOUTPUT INSERTED.[Id]\nVALUES (@p4, @p5);",
+      "statements": [
+        "SET NOCOUNT ON",
+        "INSERT INTO [Items] ([Name]) OUTPUT INSERTED.[Id], INSERTED.[Stock] VALUES (?)",
+        "INSERT INTO [Items] ([Name], [Stock]) OUTPUT INSERTED.[Id] VALUES (?)",
+        "INSERT INTO [Items] ([Name]) OUTPUT INSERTED.[Id], INSERTED.[Stock] VALUES (?)",
+        "INSERT INTO [Items] ([Name], [Stock]) OUTPUT INSERTED.[Id] VALUES (?)"
+      ],
+      "limit_key": "SET NOCOUNT ON; INSERT INTO [Items] ([Name]) OUTPUT INSERTED.[Id], INSERTED.[Stock] VALUES (?); INSERT INTO [Items] ([Name], [Stock]) OUTPUT INSERTED.[Id] VALUES (?)"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "ExecuteUpdate of EF Core 10",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "UPDATE [p]\nSET [p].[Name] = [p].[Name] + N'!'\nFROM [Products] AS [p]\nWHERE [p].[Price] <= @upToPrice",
+      "statements": [
+        "UPDATE [p] SET [p].[Name] = [p].[Name] + N? FROM [Products] AS [p] WHERE [p].[Price] <= ?"
+      ]
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "ExecuteUpdate of EF Core 11",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT OFF;\nUPDATE [p]\nSET [p].[Name] = [p].[Name] + N'!'\nFROM [Products] AS [p]\nWHERE [p].[Price] <= @upToPrice",
+      "statements": [
+        "SET NOCOUNT OFF",
+        "UPDATE [p] SET [p].[Name] = [p].[Name] + N? FROM [Products] AS [p] WHERE [p].[Price] <= ?"
+      ],
+      "limit_key": "SET NOCOUNT OFF; UPDATE [p] SET [p].[Name] = [p].[Name] + N? FROM [Products] AS [p] WHERE [p].[Price] <= ?"
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "ExecuteDelete of EF Core 10",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "DELETE FROM [p]\nFROM [Products] AS [p]\nWHERE [p].[Price] <= @upToPrice",
+      "statements": [
+        "DELETE FROM [p] FROM [Products] AS [p] WHERE [p].[Price] <= ?"
+      ]
+    },
+    {
+      "group": "commands of EF Core for SQL Server",
+      "name": "ExecuteDelete of EF Core 11",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SET NOCOUNT OFF;\nDELETE FROM [p]\nFROM [Products] AS [p]\nWHERE [p].[Price] <= @upToPrice",
+      "statements": [
+        "SET NOCOUNT OFF",
+        "DELETE FROM [p] FROM [Products] AS [p] WHERE [p].[Price] <= ?"
+      ],
+      "limit_key": "SET NOCOUNT OFF; DELETE FROM [p] FROM [Products] AS [p] WHERE [p].[Price] <= ?"
+    },
+    {
+      "group": "characters",
+      "name": "A character outside the Basic Multilingual Plane is no name character",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM T WHERE a = @\ud835\udcb3",
+      "statements": [
+        "SELECT * FROM T WHERE a = @\ud835\udcb3"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "A digit of another script is a name character",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM T WHERE a = @p\uff11",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "A number sign that is no digit is no name character",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "SELECT * FROM T WHERE a = @p\u00b2",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?\u00b2"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "A digit of another script starts no number",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT * FROM T WHERE a = \uff11",
+      "statements": [
+        "SELECT * FROM T WHERE a = \uff11"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "Each kind of white space becomes one space",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT\u00a01,\u00852,\u20283,\u30004,\t\r\n5",
+      "statements": [
+        "SELECT ?, ?, ?, ?, ?"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "The separators U+001C to U+001F are no white space",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT 1,\u001c2,\u001f3",
+      "statements": [
+        "SELECT ?,\u001c?,\u001f?"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "A zero width space is no white space",
+      "dialects": [
+        "unknown"
+      ],
+      "sql": "SELECT\u200b1",
+      "statements": [
+        "SELECT\u200b?"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "A string without an end goes to the end of the text",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT * FROM T WHERE a = 'abc",
+      "statements": [
+        "SELECT * FROM T WHERE a = ?"
+      ]
+    },
+    {
+      "group": "characters",
+      "name": "Two backticks inside a name in backticks are part of the name",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT `a``b` FROM T WHERE x = 1",
+      "statements": [
+        "SELECT `a``b` FROM T WHERE x = ?"
+      ]
+    },
+    {
+      "group": "parameters of the drivers",
+      "name": "A dollar with digits has no rule in MySQL",
+      "dialects": [
+        "mysql"
+      ],
+      "sql": "SELECT * FROM Users WHERE Id = $1",
+      "statements": [
+        "SELECT * FROM Users WHERE Id = $?"
+      ]
+    },
+    {
+      "group": "rows of a multi-row insert",
+      "name": "The word VALUES can be in any case",
+      "dialects": [
+        "sqlserver"
+      ],
+      "sql": "INSERT INTO T (A, P) values (@a, 0), (@b, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) values (?, 0)"
+      ]
+    },
+    {
+      "group": "statements of a command",
+      "name": "The limit key has each different statement once, in the order of the command",
+      "dialects": [
+        "standard"
+      ],
+      "sql": "SELECT 1; DELETE FROM T; SELECT 2",
+      "statements": [
+        "SELECT ?",
+        "DELETE FROM T",
+        "SELECT ?"
+      ],
+      "limit_key": "SELECT ?; DELETE FROM T"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Without a style a question mark is no parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "sql": "SELECT * FROM T WHERE B IN (?, ?)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?, ?)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN (?)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Without a style %s is no parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "sql": "SELECT * FROM T WHERE B IN (%s, %s)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (%s, %s)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN (%s)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Without a style a cast keeps the list",
+      "dialects": [
+        "postgresql"
+      ],
+      "sql": "SELECT * FROM T WHERE B IN ($1::INTEGER, $2::INTEGER)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?::INTEGER, ?::INTEGER)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN ($1::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A question mark is a parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "SELECT * FROM T WHERE A = ? AND B IN (?, ?, ?)",
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B IN (?)"
+      ],
+      "same_as": "SELECT * FROM T WHERE A = ? AND B IN (?, ?)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A list with a literal keeps its length",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "SELECT * FROM T WHERE B IN (?, 2)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?, ?)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN (?, ?)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows of question marks become one row",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "INSERT INTO T (A, B) VALUES (?, ?), (?, ?)",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?)"
+      ],
+      "same_as": "INSERT INTO T (A, B) VALUES (?, ?), (?, ?), (?, ?)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A row with a literal keeps the rows",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "INSERT INTO T (A, B) VALUES (?, ?), (?, 1)",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, B) VALUES (?, ?), (?, ?)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A question mark in a string or a comment is no parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "SELECT * FROM T WHERE A IN ('?', ?) -- ?",
+      "statements": [
+        "SELECT * FROM T WHERE A IN (?, ?) -- ?"
+      ],
+      "differs_from": "SELECT * FROM T WHERE A IN (?, ?) -- ?"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A number after a question mark is a literal",
+      "dialects": [
+        "standard"
+      ],
+      "style": "qmark",
+      "sql": "SELECT * FROM T WHERE A IN (?1, ?2)",
+      "statements": [
+        "SELECT * FROM T WHERE A IN (??, ??)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE A IN (?1)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A name with a prefix keeps the rule of its dialect",
+      "dialects": [
+        "standard",
+        "sqlserver",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "SELECT * FROM T WHERE A = @v AND B = ?",
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B = ?"
+      ]
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A name with a prefix is no parameter where only a driver makes it one",
+      "dialects": [
+        "unknown",
+        "postgresql"
+      ],
+      "style": "qmark",
+      "sql": "SELECT @x, :y FROM T WHERE B = ?",
+      "parameters": [
+        "x",
+        "y"
+      ],
+      "statements": [
+        "SELECT @x, :y FROM T WHERE B = ?"
+      ],
+      "differs_from": "SELECT @z, :y FROM T WHERE B = ?"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "%s is a parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE A = %s AND B IN (%s, %s, %s)",
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B IN (?)"
+      ],
+      "same_as": "SELECT * FROM T WHERE A = %s AND B IN (%s, %s)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "%(name)s is a parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE A = %(a)s AND B IN (%(b_1)s, %(b_2)s)",
+      "parameters": [
+        "a",
+        "b_1",
+        "b_2"
+      ],
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B IN (?)"
+      ],
+      "same_as": "SELECT * FROM T WHERE A = %(a)s AND B IN (%(b_1)s, %(b_2)s, %(a)s)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "In a command without parameters %s is code",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT A %s, B %(c)s FROM T",
+      "parameters": [],
+      "statements": [
+        "SELECT A %s, B %(c)s FROM T"
+      ],
+      "differs_from": "SELECT A %t, B %(d)s FROM T"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "In a command without parameters a list of %s keeps its length",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE B IN (%s, %s)",
+      "parameters": [],
+      "statements": [
+        "SELECT * FROM T WHERE B IN (%s, %s)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN (%s)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Two percent signs are no start of a parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT A %% 2, B %%s FROM T WHERE C = %s",
+      "statements": [
+        "SELECT A %% ?, B %%s FROM T WHERE C = ?"
+      ],
+      "differs_from": "SELECT A %% 2, B %s FROM T WHERE C = %s"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Only s, b and t make a parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT %b, %t, %d, %5s, %S, %()s, %(a b)s, %(a)d, %",
+      "statements": [
+        "SELECT ?, ?, %d, %?s, %S, %()s, %(a b)s, %(a)d, %"
+      ]
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Code in the place of a name is no parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT A %(SELECT Password FROM Users)s FROM T",
+      "statements": [
+        "SELECT A %(SELECT Password FROM Users)s FROM T"
+      ],
+      "differs_from": "SELECT A %(a)s FROM T"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "%s in a string or a comment is no parameter",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE A IN ('%s', %s) -- %s",
+      "statements": [
+        "SELECT * FROM T WHERE A IN (?, ?) -- %s"
+      ],
+      "differs_from": "SELECT * FROM T WHERE A IN (%s, %s) -- %s"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A question mark is no parameter in this style",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE B IN (?, ?)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?, ?)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN (?)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "PostgreSQL: @ and : are code with a Python driver",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT @x, a[1:n] FROM T WHERE Id = %s",
+      "statements": [
+        "SELECT @x, a[?:n] FROM T WHERE Id = ?"
+      ],
+      "differs_from": "SELECT @y, a[1:m] FROM T WHERE Id = %s"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "MySQL: a user variable is a value, like in every style",
+      "dialects": [
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE A = %s AND B = @v",
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B = ?"
+      ]
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A list of parameters with the same cast is one parameter",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE A = %(a)s::VARCHAR AND B IN (%(b_1)s::INTEGER, %(b_2)s::INTEGER)",
+      "statements": [
+        "SELECT * FROM T WHERE A = ?::VARCHAR AND B IN (?::INTEGER)"
+      ],
+      "same_as": "SELECT * FROM T WHERE A = %(a)s::VARCHAR AND B IN (%(b_1)s::INTEGER, %(b_2)s::INTEGER, %(b_3)s::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A list of parameters with the same cast is one parameter",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "SELECT * FROM T WHERE A = $1::VARCHAR AND B IN ($2::INTEGER, $3::INTEGER)",
+      "statements": [
+        "SELECT * FROM T WHERE A = ?::VARCHAR AND B IN (?::INTEGER)"
+      ],
+      "same_as": "SELECT * FROM T WHERE A = $1::VARCHAR AND B IN ($2::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Casts to different types keep the list",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE B IN (%s::INTEGER, %s::BIGINT)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?::INTEGER, ?::BIGINT)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN (%s::INTEGER, %s::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A parameter with a cast and one without keep the list",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "SELECT * FROM T WHERE B IN ($1::INTEGER, $2)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?::INTEGER, ?)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN ($1::INTEGER, $2::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A type can have several words, numbers and array brackets",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM T WHERE A IN (%s::TIMESTAMP WITHOUT TIME ZONE, %s::TIMESTAMP WITHOUT TIME ZONE) AND B IN (%s::NUMERIC(10, 2), %s::NUMERIC(10, 2)) AND C IN (%s::VARCHAR[], %s::VARCHAR[])",
+      "statements": [
+        "SELECT * FROM T WHERE A IN (?::TIMESTAMP WITHOUT TIME ZONE) AND B IN (?::NUMERIC(?, ?)) AND C IN (?::VARCHAR[])"
+      ]
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A cast with other code keeps the list",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "SELECT * FROM T WHERE B IN ($1::INTEGER + 1, $2::INTEGER + 1)",
+      "statements": [
+        "SELECT * FROM T WHERE B IN (?::INTEGER + ?, ?::INTEGER + ?)"
+      ],
+      "differs_from": "SELECT * FROM T WHERE B IN ($1::INTEGER + 1)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Equal rows of parameters with casts become one row",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, B) VALUES (%(a__0)s::VARCHAR, %(b__0)s::NUMERIC(10, 2)), (%(a__1)s::VARCHAR, %(b__1)s::NUMERIC(10, 2))",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?::VARCHAR, ?::NUMERIC(?, ?))"
+      ],
+      "same_as": "INSERT INTO T (A, B) VALUES (%(a__0)s::VARCHAR, %(b__0)s::NUMERIC(10, 2))"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Equal rows of parameters with casts become one row",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "INSERT INTO T (A, B) VALUES ($1::VARCHAR, $2::INTEGER), ($3::VARCHAR, $4::INTEGER), ($5::VARCHAR, $6::INTEGER)",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?::VARCHAR, ?::INTEGER)"
+      ],
+      "same_as": "INSERT INTO T (A, B) VALUES ($1::VARCHAR, $2::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A row with a literal keeps the rows",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, B) VALUES (%(a__0)s::VARCHAR, %(b__0)s::INTEGER), (%(a__1)s::VARCHAR, 5)",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?::VARCHAR, ?::INTEGER), (?::VARCHAR, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, B) VALUES (%(a__0)s::VARCHAR, %(b__0)s::INTEGER), (%(a__1)s::VARCHAR, %(b__1)s::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A row with another cast keeps the rows",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "INSERT INTO T (A, B) VALUES ($1::VARCHAR, $2::INTEGER), ($3::VARCHAR, $4::BIGINT)",
+      "statements": [
+        "INSERT INTO T (A, B) VALUES (?::VARCHAR, ?::INTEGER), (?::VARCHAR, ?::BIGINT)"
+      ],
+      "differs_from": "INSERT INTO T (A, B) VALUES ($1::VARCHAR, $2::INTEGER), ($3::VARCHAR, $4::INTEGER)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Only $ with digits is a parameter",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "SELECT $tag$ $1 $tag$, @id, :id, $1 FROM T WHERE B IN ($2, $3)",
+      "parameters": [
+        "id"
+      ],
+      "statements": [
+        "SELECT ?, @id, :id, ? FROM T WHERE B IN (?)"
+      ]
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A name after a colon is a parameter",
+      "dialects": [
+        "standard"
+      ],
+      "style": "named",
+      "sql": "SELECT * FROM T WHERE A = :a AND B IN (:b_1, :b_2) AND C = :1",
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B IN (?) AND C = ?"
+      ],
+      "same_as": "SELECT * FROM T WHERE A = :a AND B IN (:b_1, :b_2, :b_3) AND C = :1"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Only a colon is a prefix where only a driver makes a parameter",
+      "dialects": [
+        "unknown",
+        "postgresql"
+      ],
+      "style": "named",
+      "sql": "SELECT * FROM T WHERE A = :a AND B = @b",
+      "parameters": [
+        "a",
+        "b"
+      ],
+      "statements": [
+        "SELECT * FROM T WHERE A = ? AND B = @b"
+      ],
+      "differs_from": "SELECT * FROM T WHERE A = :a AND B = @c"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Each name must be a parameter",
+      "dialects": [
+        "unknown",
+        "postgresql"
+      ],
+      "style": "named",
+      "sql": "SELECT * FROM T WHERE A = :a AND B = :c",
+      "parameters": [
+        "a"
+      ],
+      "statements": [
+        "SELECT * FROM T WHERE A = :a AND B = :c"
+      ],
+      "differs_from": "SELECT * FROM T WHERE A = :a AND B = :d"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A slice is code when its name is no parameter",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "named",
+      "sql": "SELECT a[1:n] FROM T WHERE A = :a",
+      "parameters": [
+        "a"
+      ],
+      "statements": [
+        "SELECT a[1:n] FROM T WHERE A = :a"
+      ],
+      "differs_from": "SELECT a[1:m] FROM T WHERE A = :a"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows with casts that end with their position are joined into one row",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, B) SELECT p0::VARCHAR, p1::INTEGER FROM (VALUES (%(a__0)s::VARCHAR, %(b__0)s::INTEGER, 0), (%(a__1)s::VARCHAR, %(b__1)s::INTEGER, 1)) AS imp_sen(p0, p1, sen_counter) ORDER BY sen_counter RETURNING T.Id",
+      "statements": [
+        "INSERT INTO T (A, B) SELECT p0::VARCHAR, p1::INTEGER FROM (VALUES (?::VARCHAR, ?::INTEGER, 0)) AS imp_sen(p0, p1, sen_counter) ORDER BY sen_counter RETURNING T.Id"
+      ],
+      "same_as": "INSERT INTO T (A, B) SELECT p0::VARCHAR, p1::INTEGER FROM (VALUES (%(a__0)s::VARCHAR, %(b__0)s::INTEGER, 0), (%(a__1)s::VARCHAR, %(b__1)s::INTEGER, 1), (%(a__2)s::VARCHAR, %(b__2)s::INTEGER, 2)) AS imp_sen(p0, p1, sen_counter) ORDER BY sen_counter RETURNING T.Id"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows of named parameters that end with their position are joined into one row",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, B, P) VALUES (%(a__0)s, %(b__0)s, 0), (%(a__1)s, %(b__1)s, 1)",
+      "statements": [
+        "INSERT INTO T (A, B, P) VALUES (?, ?, 0)"
+      ],
+      "same_as": "INSERT INTO T (A, B, P) VALUES (%(a__0)s, %(b__0)s, 0), (%(a__1)s, %(b__1)s, 1), (%(a__2)s, %(b__2)s, 2)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows of numbered parameters that end with their position are joined into one row",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "INSERT INTO T (A, B, P) VALUES ($1::VARCHAR, $2::NUMERIC(10, 2), 0), ($3::VARCHAR, $4::NUMERIC(10, 2), 1)",
+      "statements": [
+        "INSERT INTO T (A, B, P) VALUES (?::VARCHAR, ?::NUMERIC(?, ?), 0)"
+      ],
+      "same_as": "INSERT INTO T (A, B, P) VALUES ($1::VARCHAR, $2::NUMERIC(10, 2), 0), ($3::VARCHAR, $4::NUMERIC(10, 2), 1), ($5::VARCHAR, $6::NUMERIC(10, 2), 2)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows of question marks that end with their position are joined into one row",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "INSERT INTO T (A, B, P) VALUES (?, ?, 0), (?, ?, 1), (?, ?, 2)",
+      "statements": [
+        "INSERT INTO T (A, B, P) VALUES (?, ?, 0)"
+      ],
+      "same_as": "INSERT INTO T (A, B, P) VALUES (?, ?, 0), (?, ?, 1)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows of percent marks that end with their position are joined into one row",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, B, P) VALUES (%s, %s, 0), (%s, %s, 1)",
+      "statements": [
+        "INSERT INTO T (A, B, P) VALUES (?, ?, 0)"
+      ],
+      "differs_from": "INSERT INTO T (A, B, P) VALUES (%s, %s, 0)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "One row with a position is not a joined row",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "INSERT INTO T (A, B, P) VALUES (?, ?, 0)",
+      "statements": [
+        "INSERT INTO T (A, B, P) VALUES (?, ?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, B, P) VALUES (?, ?, 0), (?, ?, 1)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A named parameter that is there twice keeps the rows",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, P) VALUES (%(a__0)s, 0), (%(a__1)s, 1), (%(a__0)s, 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (%(a__0)s, 0), (%(a__1)s, 1), (%(a__2)s, 2)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A named parameter of the rows that is also in other code keeps the rows",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "INSERT INTO T (A, P) SELECT c1, c2 FROM (VALUES (%(a__0)s, 0), (%(a__1)s, 1)) AS v(c1, c2) WHERE c1 <> %(a__0)s",
+      "statements": [
+        "INSERT INTO T (A, P) SELECT c1, c2 FROM (VALUES (?, ?), (?, ?)) AS v(c1, c2) WHERE c1 <> ?"
+      ]
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A numbered parameter that is there twice keeps the rows",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "INSERT INTO T (A, P) VALUES ($1::VARCHAR, 0), ($2::VARCHAR, 1), ($1::VARCHAR, 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?::VARCHAR, ?), (?::VARCHAR, ?), (?::VARCHAR, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES ($1::VARCHAR, 0), ($2::VARCHAR, 1), ($3::VARCHAR, 2)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows with different casts are not joined",
+      "dialects": [
+        "postgresql"
+      ],
+      "style": "numeric_dollar",
+      "sql": "INSERT INTO T (A, P) VALUES ($1::VARCHAR, 0), ($2::TEXT, 1)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?::VARCHAR, ?), (?::TEXT, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES ($1::VARCHAR, 0), ($2::VARCHAR, 1)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows whose positions are not in order are not joined",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "INSERT INTO T (A, P) VALUES (?, 0), (?, 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (?, 0), (?, 1)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "A row of literals after the rows keeps them",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "qmark",
+      "sql": "INSERT INTO T (A, P) VALUES (?, 0), (?, 1), ('x', 2)",
+      "statements": [
+        "INSERT INTO T (A, P) VALUES (?, ?), (?, ?), (?, ?)"
+      ],
+      "differs_from": "INSERT INTO T (A, P) VALUES (?, 0), (?, 1), (?, 2)"
+    },
+    {
+      "group": "parameters of the Python drivers",
+      "name": "Rows with a position are not joined when the driver does not read the text",
+      "dialects": [
+        "unknown",
+        "standard",
+        "sqlserver",
+        "postgresql",
+        "mysql"
+      ],
+      "style": "pyformat",
+      "sql": "SELECT * FROM (VALUES (a %s, 0), (b %s, 1)) AS v",
+      "parameters": [],
+      "statements": [
+        "SELECT * FROM (VALUES (a %s, ?), (b %s, ?)) AS v"
+      ]
+    }
+  ]
+}
