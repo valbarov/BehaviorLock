@@ -13,6 +13,10 @@ much it returns.
 
 > Status: MVP. It targets .NET 10 and .NET 11, and it covers EF Core, Dapper, plain ADO.NET and `HttpClient`. Read [Known limits](docs/known-limits.md) before you use it.
 
+An implementation for Python is in the folder [`python`](python/README.md): for FastAPI and Starlette,
+SQLAlchemy, and the HTTP clients httpx, requests and aiohttp. It uses the same profile file. The rest of this
+page is about the packages for .NET.
+
 ## How it works
 
 1. **Record.** Your tests send one legal request per legal path. In `Learn` mode the guard writes down every
@@ -222,6 +226,8 @@ review what the tests missed.
 | [Extension points](docs/extension-points.md) | The interfaces that you can replace |
 | [Performance](docs/performance.md) | The cost per request, and how it was measured |
 | [Development](docs/development.md) | The repository layout, and how to build, test and release |
+| [BehaviorLock for Python](python/README.md) | The package `behaviorlock` for FastAPI, Starlette and SQLAlchemy, with its own documents |
+| [The specification](spec/README.md) | The rules that the implementations share, and the test cases that all of them run |
 
 ## Security
 

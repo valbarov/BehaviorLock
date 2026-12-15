@@ -1,0 +1,9 @@
+# The oldest versions that the tests run with. The CI workflow has a job for them, on Python 3.10.
+fastapi==0.100.0
+starlette==0.27.0
+pydantic==2.1.1
+sqlalchemy==2.0.0
+httpx==0.24.0
+urllib3==1.26.18
+requests==2.28.2
+aiohttp==3.8.6

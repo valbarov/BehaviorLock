@@ -1,0 +1,82 @@
+{
+  "$format": [
+    "2"
+  ],
+  "$database": [
+    "SQLAlchemy/sqlite+aiosqlite 2.1"
+  ],
+  "DELETE /orders/{order_id}": [
+    "affected: up to 1 from DELETE FROM orders WHERE orders.id = ?",
+    "caller: anonymous",
+    "response: up to 0 bytes",
+    "sql: DELETE FROM orders WHERE orders.id = ?"
+  ],
+  "GET /admin/orders": [
+    "caller: signed in, role admin",
+    "response: up to 100 bytes",
+    "rows: up to 10 from SELECT orders.id, orders.user_id, orders.total FROM orders",
+    "sql: SELECT orders.id, orders.user_id, orders.total FROM orders"
+  ],
+  "GET /health": [
+    "caller: anonymous",
+    "response: up to 10 bytes"
+  ],
+  "GET /orders/{order_id}": [
+    "caller: anonymous",
+    "response: up to 100 bytes",
+    "rows: up to 1 from SELECT orders.id, orders.user_id, orders.total FROM orders WHERE orders.id = ?",
+    "sql: SELECT orders.id, orders.user_id, orders.total FROM orders WHERE orders.id = ?"
+  ],
+  "GET /preview": [
+    "caller: anonymous",
+    "http: GET https://hooks.example.com",
+    "response: up to 100 bytes"
+  ],
+  "GET /products": [
+    "caller: anonymous",
+    "response: up to 1000 bytes",
+    "rows: up to 10 from SELECT id, name, price FROM products ORDER BY name",
+    "rows: up to 10 from SELECT id, name, price FROM products ORDER BY price",
+    "sql: SELECT id, name, price FROM products ORDER BY name",
+    "sql: SELECT id, name, price FROM products ORDER BY price"
+  ],
+  "GET /products/search": [
+    "caller: anonymous",
+    "response: up to 100 bytes",
+    "rows: up to 1 from SELECT id, name, price FROM products WHERE name LIKE ?",
+    "sql: SELECT id, name, price FROM products WHERE name LIKE ?"
+  ],
+  "GET /products/{product_id}": [
+    "caller: anonymous",
+    "response: up to 100 bytes",
+    "rows: up to 1 from SELECT products.id, products.name, products.price FROM products WHERE products.id = ?",
+    "sql: SELECT products.id, products.name, products.price FROM products WHERE products.id = ?"
+  ],
+  "PATCH /users/{user_id}": [
+    "affected: up to 1 from UPDATE users SET display_name=? WHERE users.id = ?",
+    "caller: anonymous",
+    "response: up to 0 bytes",
+    "rows: up to 1 from SELECT users.id, users.email, users.password, users.display_name, users.is_admin FROM users WHERE users.id = ?",
+    "sql: SELECT users.id, users.email, users.password, users.display_name, users.is_admin FROM users WHERE users.id = ?",
+    "sql: UPDATE users SET display_name=? WHERE users.id = ?"
+  ],
+  "POST /login": [
+    "caller: anonymous",
+    "response: up to 100 bytes",
+    "rows: up to 1 from SELECT display_name FROM users WHERE email = ? AND password = ?",
+    "sql: SELECT display_name FROM users WHERE email = ? AND password = ?"
+  ],
+  "POST /orders": [
+    "affected: up to 1 from INSERT INTO orders (user_id, total) VALUES (?)",
+    "caller: anonymous",
+    "http: POST https://payments.example.com",
+    "response: up to 100 bytes",
+    "sql: INSERT INTO orders (user_id, total) VALUES (?)"
+  ],
+  "POST /products": [
+    "affected: up to 1 from INSERT INTO products (name, price) VALUES (?)",
+    "caller: anonymous",
+    "response: up to 100 bytes",
+    "sql: INSERT INTO products (name, price) VALUES (?)"
+  ]
+}
