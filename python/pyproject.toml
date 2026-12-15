@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "behaviorlock"
+dynamic = ["version"]
+description = "Records what each endpoint of a web API does in tests, and blocks everything else in production."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Vadim Albarov" }]
+keywords = ["security", "allowlist", "sql injection", "ssrf", "fastapi", "starlette", "sqlalchemy"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+# The package imports FastAPI, Starlette, SQLAlchemy and the HTTP clients only when the app uses them.
+dependencies = []
+
+[project.optional-dependencies]
+otel = ["opentelemetry-api>=1.20"]
+
+[project.urls]
+Repository = "https://github.com/valbarov/BehaviorLock"
+Documentation = "https://github.com/valbarov/BehaviorLock/tree/main/python"
+Issues = "https://github.com/valbarov/BehaviorLock/issues"
+Changelog = "https://github.com/valbarov/BehaviorLock/blob/main/python/CHANGELOG.md"
+
+[dependency-groups]
+# What the tests need. constraints-oldest.txt has the oldest versions that they run with.
+test = [
+    "pytest>=8",
+    "fastapi>=0.100",
+    "starlette>=0.27",
+    "sqlalchemy[asyncio]>=2.0",
+    "aiosqlite>=0.19",
+    "httpx>=0.24",
+    "requests>=2.28",
+    "urllib3>=1.26",
+    "aiohttp>=3.8",
+    "uvicorn>=0.23",
+    "opentelemetry-sdk>=1.20",
+]
+# httpx2 needs a new httpx, so the tests with the oldest versions run without it.
+dev = [{ include-group = "test" }, "httpx2>=2", "ruff>=0.6", "mypy>=1.11"]
+# The drivers for the tests on real servers. Without a driver its tests are skipped.
+databases = [
+    "psycopg[binary]>=3.1",
+    "psycopg2-binary>=2.9",
+    "pg8000>=1.30",
+    "asyncpg>=0.29",
+    "pymysql>=1.1",
+    "mysql-connector-python>=8",
+    "mysqlclient>=2.2",
+    "aiomysql>=0.2",
+    "asyncmy>=0.2.9",
+    "cryptography>=41",
+]
+
+# The version is in one place: src/behaviorlock/__init__.py.
+[tool.hatch.version]
+path = "src/behaviorlock/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "samples", "docs", "README.md", "CHANGELOG.md", "constraints-oldest.txt"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/behaviorlock"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "samples", "tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests", "samples"]
+extend-exclude = ["spikes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

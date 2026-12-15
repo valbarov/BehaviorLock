@@ -13,7 +13,14 @@ tests/BehaviorLock.Tests    Unit tests, legal requests, attacks, pending and app
 tests/BehaviorLock.StackExchangeRedis.Tests  Tests of the Redis guard, with a fake client and with a real server
 tests/BehaviorLock.Tool.Tests  Tests of the command line tool. They need no ASP.NET Core runtime
 perf/BehaviorLock.LoadTest   Load test that compares the API with and without the guard
+spec                         What every implementation must do in the same way, and the test cases that all of them run
+python                       The implementation for Python: the package, its tests, its sample and its documents
 ```
+
+[`spec`](../spec/README.md) has the rules for the profile file and for the SQL shapes.
+[`SharedSqlCasesTests`](../tests/BehaviorLock.Tests/SharedSqlCasesTests.cs) runs the cases of
+`spec/cases/sql-shapes.json`. When you change a rule of the SQL normalizer, change the text and the cases in
+`spec` in the same pull request.
 
 ## Build and test
 
@@ -143,3 +150,46 @@ API key. It needs two things, set up once:
 - In the repository, the secret `NUGET_USER` with the nuget.org user name of the package owner.
 
 Each pull request also packs the two libraries and the tool. The packages are an artifact of the CI run.
+
+## The implementation for Python
+
+[python/README.md](../python/README.md#development) shows how to build and test it. The
+[Python CI workflow](../.github/workflows/python-ci.yml) runs the linter, the type checker and the tests: on
+Python 3.10 to 3.14 with real PostgreSQL and MySQL servers, with the oldest versions of the libraries, and on
+Windows. The servers are the ones of the section above, with the same ports. The variables for Python have
+another form:
+
+```
+BEHAVIORLOCK_TEST_POSTGRES=postgres:test@127.0.0.1:35432/guard
+BEHAVIORLOCK_TEST_MYSQL=root:test@127.0.0.1:33306/guard
+```
+
+### Release of the Python package
+
+The package has its own version and its own tags, which start with `py-v`.
+
+1. Set the new version in `__version__` in
+   [`python/src/behaviorlock/__init__.py`](../python/src/behaviorlock/__init__.py). It is the only place that
+   has it.
+2. Move the entries under "Unreleased" in [python/CHANGELOG.md](../python/CHANGELOG.md) to a section for the
+   new version.
+3. Merge these changes to `main`, and wait until the Python CI workflow passes for that commit.
+
+A tag on that commit publishes the package `behaviorlock` to PyPI and creates a GitHub release:
+
+```
+git tag py-v0.1.0
+git push origin py-v0.1.0
+```
+
+The [release workflow](../.github/workflows/python-release.yml) publishes nothing when the tag is not the
+version of step 1, when the tagged commit is not on `main`, or when the Python CI workflow has no successful
+run on `main` for it. It attests the build provenance of the files, as the release of the .NET packages does.
+
+The workflow uses [trusted publishing](https://docs.pypi.org/trusted-publishers/), so the repository stores
+no token. It needs two things, set up once:
+
+- On PyPI, a trusted publisher for the project `behaviorlock`: the owner `valbarov`, the repository
+  `BehaviorLock`, the workflow `python-release.yml` and the environment `pypi`. Before the first release
+  this is a "pending publisher", and the first release creates the project.
+- In the repository, an environment with the name `pypi`.

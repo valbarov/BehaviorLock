@@ -1,0 +1,16 @@
+# The libraries of the spikes. The versions are the ones that the findings were made with.
+aiohttp==3.14.5
+aiosqlite
+anyio
+asyncpg==0.32.0
+fastapi==0.168.1
+greenlet==3.5.6
+httpx==0.29.0
+httpx2==2.18.1
+psycopg[binary]==3.3.10
+pytest
+requests==2.34.2
+sqlalchemy==2.1.10
+starlette==1.10.0
+urllib3==2.8.1
+uvicorn
