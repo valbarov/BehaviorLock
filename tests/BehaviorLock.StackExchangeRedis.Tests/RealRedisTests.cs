@@ -22,8 +22,11 @@ public sealed class RealRedisTests : IAsyncLifetime
 {
     public const string Variable = "BEHAVIORLOCK_TEST_REDIS";
 
-    // The tests use only keys with this prefix, and delete them.
-    private const string Prefix = "behaviorlock-test";
+    // The tests use only keys with this prefix, and delete them. Each test process has its own prefix:
+    // the runs for two target frameworks use one server at the same time, and one run must not delete the
+    // keys of the other. The prefix has only letters and a hyphen, so the key shape keeps it as a name.
+    private static readonly string Prefix =
+        "behaviorlock-test-" + new string(Random.Shared.GetItems<char>("abcdefghijklmnopqrstuvwxyz", 8));
 
     private readonly RecordingGuard _guard = new();
     private ConnectionMultiplexer _client = null!;
