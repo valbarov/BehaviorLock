@@ -1,4 +1,8 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace BehaviorLock.Tests;
@@ -212,6 +216,25 @@ public sealed class SharedProfileStoreTests : IDisposable
         Assert.Equal("{ broken", await File.ReadAllTextAsync(ProfilePath));
     }
 
+    [Fact]
+    public async Task A_failed_save_is_not_tried_again_by_the_second_stop_of_the_host()
+    {
+        var store = new FailingStore();
+        var root = new GuardedApi(GuardMode.Off, ProfilePath);
+        var host = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services
+            .Configure<BehaviorLockOptions>(options => options.Mode = GuardMode.Learn)
+            .AddSingleton<IProfileStore>(store)));
+        var lifecycle = host.Services.GetServices<IHostedService>().OfType<ProfileLifecycle>().Single();
+
+        var first = await Assert.ThrowsAsync<IOException>(() => lifecycle.StopAsync(CancellationToken.None));
+        var second = await Assert.ThrowsAsync<IOException>(() => lifecycle.StopAsync(CancellationToken.None));
+        await Assert.ThrowsAnyAsync<Exception>(() => root.DisposeAsync().AsTask());
+
+        // The caller of the first stop can already have deleted the directory when the second one runs.
+        Assert.Same(first, second);
+        Assert.Equal(1, store.Saves);
+    }
+
     private static async Task Replay(HttpClient client, IEnumerable<KeyValuePair<string, Func<HttpClient, Task<HttpResponseMessage>>>> requests)
     {
         foreach (var (name, send) in requests)
@@ -240,4 +263,21 @@ public sealed class SharedProfileStoreTests : IDisposable
         };
 
     private static Dictionary<string, string[]> ReadFile(string path) => WrittenFile.Read(path);
+
+    private sealed class FailingStore : IProfileStore
+    {
+        private int _saves;
+
+        public int Saves => Volatile.Read(ref _saves);
+
+        public string Location => "a store that cannot save";
+
+        public EndpointProfile Load() => new();
+
+        public void Save(EndpointProfile profile)
+        {
+            Interlocked.Increment(ref _saves);
+            throw new IOException("The save failed.");
+        }
+    }
 }
