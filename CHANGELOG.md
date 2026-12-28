@@ -9,6 +9,14 @@ of the profile file. Each such change is listed under **Changed** or **Removed**
 
 ## [Unreleased]
 
+### Fixed
+
+- **A failed save of the profile is not tried again.** `WebApplicationFactory` stops a host twice in parallel.
+  When the save in `Learn` mode failed in the first stop, the second stop saved again, also after
+  `DisposeAsync` had returned with the exception. So a test that then deleted its directory could fail, or find
+  the directory and a new profile file there again. Now the second stop fails with the same exception and
+  writes nothing.
+
 ## [0.4.0] - 2026-12-04
 
 This version closes ways around the guard and makes the profile more exact. Record the profile again after

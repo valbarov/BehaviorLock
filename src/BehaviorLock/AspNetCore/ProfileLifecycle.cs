@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -35,6 +36,7 @@ internal sealed class ProfileLifecycle(
 {
     private readonly Lock _saveLock = new();
     private bool _saved;
+    private ExceptionDispatchInfo? _saveFailure;
 
     // Guards the fields below. A change of the options comes on a thread of the configuration.
     private readonly Lock _changeLock = new();
@@ -127,11 +129,24 @@ internal sealed class ProfileLifecycle(
             // and let the second call wait, so that the file is complete when any of the calls returns.
             // The file store adds the recording to what the file has now, so other hosts that record at the
             // same time lose nothing. When the save fails, the exception names the file and the host stop fails.
+            // The second call then fails with the same exception. It must not try again: the caller of the first
+            // call already has the exception, and does not expect that the host still writes files.
             lock (_saveLock)
             {
+                _saveFailure?.Throw();
+
                 if (!_saved)
                 {
-                    store.Save(profile);
+                    try
+                    {
+                        store.Save(profile);
+                    }
+                    catch (Exception exception)
+                    {
+                        _saveFailure = ExceptionDispatchInfo.Capture(exception);
+                        throw;
+                    }
+
                     _saved = true;
                     logger.LogInformation("BehaviorLock saved the profile to {Location}", store.Location);
                 }
